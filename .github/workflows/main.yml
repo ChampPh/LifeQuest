@@ -3,20 +3,20 @@ name: Deploy LifeQuest to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: github-pages
   cancel-in-progress: true
 
 jobs:
   build:
+    name: Build LifeQuest
     runs-on: ubuntu-latest
 
     steps:
@@ -43,8 +43,14 @@ jobs:
           path: ./dist
 
   deploy:
+    name: Deploy LifeQuest
     needs: build
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
 
     environment:
       name: github-pages
