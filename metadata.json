@@ -1,0 +1,6 @@
+{
+  "name": "LifeQuest English World",
+  "description": "ผจญภัย เรียนรู้ เติบโตไปด้วยกัน — Explore Lingua Town in 3D, customize your explorer, and learn English vocabulary, grammar, and conversation at your own pace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

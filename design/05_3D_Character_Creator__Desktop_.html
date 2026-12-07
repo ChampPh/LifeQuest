@@ -1,0 +1,350 @@
+<!DOCTYPE html><html lang="th"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>สตูดิโอออกแบบตัวละคร 3D — LifeQuest English World</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e7e587b960e1a972===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sky-blue': '#5799D2',
+        'secondary-mint': '#65BEA2',
+        'reward-yellow': '#F8C96B',
+        'accent-coral': '#F09B9D',
+        'story-purple': '#7666B3',
+        'warm-background': '#FFF9F0',
+        'dark-navy': '#263448',
+        'soft-surface': '#F3F7FA',
+        'sky-container': '#E8F2FF',
+        'mint-container': '#BAFFE6',
+        'reward-container': '#FFEFD6',
+        'coral-container': '#FFEDEC',
+        'purple-container': '#F5EEFF',
+        'primary': '#0E6398',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E8F2FF',
+        'on-primary-container': '#003353',
+        'secondary': '#006B55',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#BAFFE6',
+        'on-secondary-container': '#002118',
+        'tertiary': '#63539E',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#F5EEFF',
+        'on-tertiary-container': '#1E0757',
+        'surface': '#FFF9F0',
+        'on-surface': '#263448',
+        'surface-container-low': '#FFFFFF',
+        'surface-container': '#F3F7FA',
+        'surface-container-high': '#E8F2FF',
+        'on-surface-variant': '#515F75',
+        'outline': '#8392A9',
+        'outline-variant': '#D5E3FD',
+        'success': '#006B55',
+        'on-success': '#FFFFFF',
+        'warning': '#7A5900',
+        'on-warning': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Prompt"', 'sans-serif'],
+        'headline': ['"Prompt"', 'sans-serif'],
+        'title': ['"Prompt"', 'sans-serif'],
+        'body': ['"Noto Sans Thai"', 'sans-serif'],
+        'label': ['"Noto Sans Thai"', 'sans-serif'],
+        'accent': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'accent-stat': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '800' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@600;700&amp;family=Noto+Sans+Thai:wght@400;600&amp;family=Nunito:wght@700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <main class="min-h-screen w-full max-w-[1440px] mx-auto p-gutter-lg flex flex-col gap-gutter-md">
+    <!-- Top Studio Header -->
+    <header class="flex items-center justify-between gap-gutter-md px-2">
+      <div class="flex items-center gap-gutter-md">
+        <a href="../04-create-profile-desktop/ProfileCreationDesktop.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-surface-container-low text-on-surface border-2 border-outline-variant shadow-sm hover:bg-surface-container-high">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg">ย้อนกลับ</span>
+        </a>
+        <div>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">สตูดิโอออกแบบตัวละคร 3D</h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">โปรไฟล์: น้ำใส • ตัวละคร: NamsaiSky</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-purple-container text-on-tertiary-container font-label text-label-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">3d_rotation</span>
+          <span data-design-text-token="label-sm">3D Character Studio</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Flagship 3-Column Character Creator Studio -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch flex-1">
+      <!-- Left Column: 8 Customization Categories -->
+      <nav aria-label="หมวดหมู่ปรับแต่งตัวละคร" class="lg:col-span-2 rounded-2xl bg-surface-container-low border border-outline-variant shadow-md p-gutter-sm flex flex-col gap-1.5">
+        <button type="button" onclick="switchCat(&#39;hair&#39;, this)" class="cat-btn flex items-center gap-2.5 min-h-12 px-3.5 py-2 rounded-xl bg-tertiary text-on-tertiary font-headline text-label-lg text-left">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">face_retouching_natural</span>
+          <span data-design-text-token="label-lg">ทรงผม (Hair)</span>
+        </button>
+        <button type="button" onclick="switchCat(&#39;body&#39;, this)" class="cat-btn flex items-center gap-2.5 min-h-12 px-3.5 py-2 rounded-xl text-on-surface hover:bg-surface-container font-headline text-label-lg text-left">
+          <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">accessibility</span>
+          <span data-design-text-token="label-lg">รูปร่าง (Body)</span>
+        </button>
+        <button type="button" onclick="switchCat(&#39;face&#39;, this)" class="cat-btn flex items-center gap-2.5 min-h-12 px-3.5 py-2 rounded-xl text-on-surface hover:bg-surface-container font-headline text-label-lg text-left">
+          <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">sentiment_satisfied</span>
+          <span data-design-text-token="label-lg">ใบหน้า (Face)</span>
+        </button>
+        <button type="button" onclick="switchCat(&#39;skin&#39;, this)" class="cat-btn flex items-center gap-2.5 min-h-12 px-3.5 py-2 rounded-xl text-on-surface hover:bg-surface-container font-headline text-label-lg text-left">
+          <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">palette</span>
+          <span data-design-text-token="label-lg">สีผิว (Skin)</span>
+        </button>
+        <button type="button" onclick="switchCat(&#39;outfits&#39;, this)" class="cat-btn flex items-center gap-2.5 min-h-12 px-3.5 py-2 rounded-xl text-on-surface hover:bg-surface-container font-headline text-label-lg text-left">
+          <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">checkroom</span>
+          <span data-design-text-token="label-lg">ชุด (Outfits)</span>
+        </button>
+        <button type="button" onclick="switchCat(&#39;shoes&#39;, this)" class="cat-btn flex items-center gap-2.5 min-h-12 px-3.5 py-2 rounded-xl text-on-surface hover:bg-surface-container font-headline text-label-lg text-left">
+          <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">steps</span>
+          <span data-design-text-token="label-lg">รองเท้า (Shoes)</span>
+        </button>
+        <button type="button" onclick="switchCat(&#39;accessories&#39;, this)" class="cat-btn flex items-center gap-2.5 min-h-12 px-3.5 py-2 rounded-xl text-on-surface hover:bg-surface-container font-headline text-label-lg text-left">
+          <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">eyeglasses</span>
+          <span data-design-text-token="label-lg">เครื่องประดับ</span>
+        </button>
+        <button type="button" onclick="switchCat(&#39;animations&#39;, this)" class="cat-btn flex items-center gap-2.5 min-h-12 px-3.5 py-2 rounded-xl text-on-surface hover:bg-surface-container font-headline text-label-lg text-left">
+          <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">directions_run</span>
+          <span data-design-text-token="label-lg">ท่าทาง (Poses)</span>
+        </button>
+      </nav>
+
+      <!-- Center Column: Large Full-Body 3D Avatar Stage -->
+      <div class="lg:col-span-6 relative rounded-2xl bg-gradient-to-b from-sky-container via-surface to-reward-container/50 border-2 border-outline-variant shadow-lg p-gutter-lg flex flex-col items-center justify-between overflow-hidden">
+        <!-- Top Stage Controls: Zoom & Pose -->
+        <div class="w-full flex items-center justify-between z-10">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant shadow-sm">
+            <span class="material-symbols-outlined text-title-md text-secondary" aria-hidden="true">wb_sunny</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">แสงสตูดิโอธรรมชาติ</span>
+          </div>
+
+          <div class="inline-flex items-center gap-1 p-1 rounded-full bg-surface-container-low border border-outline-variant shadow-sm">
+            <button type="button" aria-label="ซูมออก" class="w-9 h-9 rounded-full hover:bg-surface-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">zoom_out</span>
+            </button>
+            <span data-design-text-token="label-sm" class="font-accent text-label-sm px-2 tabular-nums">100%</span>
+            <button type="button" aria-label="ซูมเข้า" class="w-9 h-9 rounded-full hover:bg-surface-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">zoom_in</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Full-Body Stylized 3D Character -->
+        <div class="relative flex flex-col items-center justify-center my-auto py-4">
+          <img id="avatar-preview" src="https://lh3.googleusercontent.com/aida/ALJJyrBijWxDmtUtJANnbO8wouLelHJ3rju5wFNxQPgPEqP-dJXOu4B6BZ0yDQvdGXm4m-8TKtggrf_zg_o5Cm6ZkBwrU7FT7S2X3Ud1ukGX62Igw8uoFbLfQZSX7vlTth9bg5_f2nptA5ip5ELikA5zC5_eOU4VBg2YjGs3LdsEpiQnlsv-keAy-Vw1fQ07yRkRMRmiapp3apZBaNvOdrLyGWemP2khITh3JN__Dii_UkWkC5IAJnThHg77gEaM8w" alt="ตัวอย่างตัวละคร 3 มิติเต็มตัว" class="w-[340px] h-[440px] object-cover object-top rounded-2xl shadow-xl border-2 border-surface-container-low transition-transform duration-surface-enter" data-stitch-original-src="e299a33789f1fb4e===../../images/explorer_hero_full.jpg">
+          <!-- 360° Turntable Ring Visual -->
+          <div class="mt-3 flex items-center gap-3 px-4 py-1.5 rounded-full bg-surface-container-low border border-outline-variant shadow-sm">
+            <button type="button" onclick="rotateAvatar(-45)" aria-label="หมุนซ้าย" class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">rotate_left</span>
+            </button>
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-title-md text-tertiary" aria-hidden="true">360</span>
+              <span id="angle-label" data-design-text-token="label-sm" class="font-accent text-label-sm text-on-surface tabular-nums">0° มุมด้านหน้า</span>
+            </div>
+            <button type="button" onclick="rotateAvatar(45)" aria-label="หมุนขวา" class="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">rotate_right</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Emotion / Idle Bar -->
+        <div class="w-full flex items-center justify-center gap-2 z-10 flex-wrap">
+          <button type="button" class="px-3.5 py-1.5 rounded-full bg-surface-container-low border border-outline-variant text-label-sm font-label hover:bg-primary-container text-on-surface">ทักทาย (Wave)</button>
+          <button type="button" class="px-3.5 py-1.5 rounded-full bg-surface-container-low border border-outline-variant text-label-sm font-label hover:bg-primary-container text-on-surface">ดีใจ (Cheer)</button>
+          <button type="button" class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary text-label-sm font-label">ยืนพัก (Idle)</button>
+        </div>
+      </div>
+
+      <!-- Right Column: Detailed Customization Panel -->
+      <aside class="lg:col-span-4 rounded-2xl bg-surface-container-low border border-outline-variant shadow-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-3">
+          <h2 id="panel-title" data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">ปรับแต่งทรงผม (Hair)</h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant">ปลดล็อกทั้งหมดแล้ว</span>
+        </div>
+
+        <!-- Sub-tabs -->
+        <div role="tablist" aria-label="ตัวเลือกย่อย" class="inline-flex p-1 rounded-full bg-surface-container border border-outline-variant gap-1">
+          <button type="button" role="tab" aria-selected="true" class="flex-1 min-h-10 px-3 py-1 rounded-full bg-primary text-on-primary font-headline text-label-sm">
+            <span data-design-text-token="label-sm">สไตล์ (Style)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="flex-1 min-h-10 px-3 py-1 rounded-full text-on-surface-variant font-headline text-label-sm">
+            <span data-design-text-token="label-sm">ความยาว (Length)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" class="flex-1 min-h-10 px-3 py-1 rounded-full text-on-surface-variant font-headline text-label-sm">
+            <span data-design-text-token="label-sm">สี (Color)</span>
+          </button>
+        </div>
+
+        <!-- Hairstyle / Option Grid -->
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" class="p-3 rounded-xl border-2 border-tertiary bg-purple-container/60 flex flex-col items-center gap-1.5 text-center">
+            <span class="material-symbols-outlined text-headline-md text-tertiary" aria-hidden="true">face_3</span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface">บ๊อบสั้นลอน</span>
+          </button>
+          <button type="button" class="p-3 rounded-xl border-2 border-outline-variant bg-surface-container hover:border-sky-blue flex flex-col items-center gap-1.5 text-center">
+            <span class="material-symbols-outlined text-headline-md text-on-surface-variant" aria-hidden="true">face_6</span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface">ผมหยักศกสั้น</span>
+          </button>
+          <button type="button" class="p-3 rounded-xl border-2 border-outline-variant bg-surface-container hover:border-sky-blue flex flex-col items-center gap-1.5 text-center">
+            <span class="material-symbols-outlined text-headline-md text-on-surface-variant" aria-hidden="true">face_4</span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface">มัดแกละคู่</span>
+          </button>
+          <button type="button" class="p-3 rounded-xl border-2 border-outline-variant bg-surface-container hover:border-sky-blue flex flex-col items-center gap-1.5 text-center">
+            <span class="material-symbols-outlined text-headline-md text-on-surface-variant" aria-hidden="true">face_2</span>
+            <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface">หางม้าสูง</span>
+          </button>
+        </div>
+
+        <!-- Color Selector Swatches (Using Design System Tokens) -->
+        <div class="flex flex-col gap-2">
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface">สีผมและสีชุด (Color Palette)</span>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <button type="button" aria-label="สีน้ำเงินท้องฟ้า" class="w-10 h-10 rounded-full bg-sky-blue ring-4 ring-primary/30 border-2 border-surface-container-low"></button>
+            <button type="button" aria-label="สีเขียวมิ้นท์" class="w-10 h-10 rounded-full bg-secondary-mint border-2 border-surface-container-low hover:scale-105"></button>
+            <button type="button" aria-label="สีเหลืองทอง" class="w-10 h-10 rounded-full bg-reward-yellow border-2 border-surface-container-low hover:scale-105"></button>
+            <button type="button" aria-label="สีคอรัล" class="w-10 h-10 rounded-full bg-accent-coral border-2 border-surface-container-low hover:scale-105"></button>
+            <button type="button" aria-label="สีม่วงนิทาน" class="w-10 h-10 rounded-full bg-story-purple border-2 border-surface-container-low hover:scale-105"></button>
+            <button type="button" aria-label="สีกรมท่าเข้ม" class="w-10 h-10 rounded-full bg-dark-navy border-2 border-surface-container-low hover:scale-105"></button>
+          </div>
+        </div>
+
+        <!-- Facial Proportions / Height Sliders -->
+        <div class="flex flex-col gap-3 pt-2 border-t border-outline-variant">
+          <label class="flex flex-col gap-1">
+            <div class="flex justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">ความยาวผม (Hair Length)</span>
+              <span data-design-text-token="label-sm" class="font-accent text-label-sm text-primary tabular-nums">65%</span>
+            </div>
+            <input type="range" min="0" max="100" value="65" class="w-full accent-primary">
+          </label>
+          <label class="flex flex-col gap-1">
+            <div class="flex justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">ส่วนสูงตัวละคร (Height)</span>
+              <span data-design-text-token="label-sm" class="font-accent text-label-sm text-primary tabular-nums">100%</span>
+            </div>
+            <input type="range" min="80" max="120" value="100" class="w-full accent-primary">
+          </label>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Bottom Action Toolbar -->
+    <footer class="rounded-2xl bg-surface-container-low border border-outline-variant shadow-md px-gutter-lg py-3.5 flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" onclick="randomize()" class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high font-headline text-label-lg">
+          <span class="material-symbols-outlined text-title-md text-tertiary" aria-hidden="true">casino</span>
+          <span data-design-text-token="label-lg">สุ่มลุค (Randomize)</span>
+        </button>
+        <button type="button" class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-transparent text-primary hover:bg-primary-container font-headline text-label-lg">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">restart_alt</span>
+          <span data-design-text-token="label-lg">รีเซ็ต (Reset)</span>
+        </button>
+        <button type="button" class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-high font-headline text-label-lg">
+          <span class="material-symbols-outlined text-title-md text-secondary" aria-hidden="true">bookmark_add</span>
+          <span data-design-text-token="label-lg">บันทึกพรีเซ็ต (Save Preset)</span>
+        </button>
+      </div>
+
+      <a href="../07-game-hud-desktop/LinguaTownHudDesktop.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-2.5 min-h-12 px-7 py-3 rounded-full bg-secondary text-on-secondary border-b-4 border-on-secondary-container/30 shadow-md hover:brightness-110 active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-secondary-mint/50">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">check_circle</span>
+        <span data-design-text-token="label-lg" class="font-headline text-label-lg">ยืนยันตัวละครเข้าสู่ Lingua Town</span>
+      </a>
+    </footer>
+  </main>
+
+  <script>
+    let angle = 0;
+    function rotateAvatar(delta) {
+      angle = (angle + delta + 360) % 360;
+      document.getElementById('angle-label').textContent = angle + '° มุมหมุนรอบตัว';
+    }
+    function switchCat(cat, btn) {
+      const titles = {
+        hair: 'ปรับแต่งทรงผม (Hair)',
+        body: 'ปรับแต่งรูปร่าง (Body)',
+        face: 'ปรับแต่งใบหน้า (Face)',
+        skin: 'เลือกโทนสีผิว (Skin)',
+        outfits: 'เลือกชุดผจญภัย (Outfits)',
+        shoes: 'เลือกรองเท้า (Shoes)',
+        accessories: 'เครื่องประดับ (Accessories)',
+        animations: 'ท่าทางและอารมณ์ (Animations)'
+      };
+      document.getElementById('panel-title').textContent = titles[cat] || 'ปรับแต่งตัวละคร';
+      document.querySelectorAll('.cat-btn').forEach(el => {
+        el.className = 'cat-btn flex items-center gap-2.5 min-h-[46px] px-3.5 py-2 rounded-xl text-on-surface hover:bg-surface-container font-headline text-label-lg text-left';
+      });
+      btn.className = 'cat-btn flex items-center gap-2.5 min-h-[46px] px-3.5 py-2 rounded-xl bg-tertiary text-on-tertiary font-headline text-label-lg text-left';
+    }
+    function randomize() {
+      rotateAvatar(45);
+    }
+  </script>
+
+
+</body></html>

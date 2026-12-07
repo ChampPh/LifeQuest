@@ -1,0 +1,214 @@
+<!DOCTYPE html><html lang="th"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ใครกำลังเล่นอยู่? — LifeQuest English World (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e7e587b960e1a972===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sky-blue': '#5799D2',
+        'secondary-mint': '#65BEA2',
+        'reward-yellow': '#F8C96B',
+        'accent-coral': '#F09B9D',
+        'story-purple': '#7666B3',
+        'warm-background': '#FFF9F0',
+        'dark-navy': '#263448',
+        'soft-surface': '#F3F7FA',
+        'sky-container': '#E8F2FF',
+        'mint-container': '#BAFFE6',
+        'reward-container': '#FFEFD6',
+        'coral-container': '#FFEDEC',
+        'purple-container': '#F5EEFF',
+        'primary': '#0E6398',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E8F2FF',
+        'on-primary-container': '#003353',
+        'secondary': '#006B55',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#BAFFE6',
+        'on-secondary-container': '#002118',
+        'tertiary': '#63539E',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#F5EEFF',
+        'on-tertiary-container': '#1E0757',
+        'surface': '#FFF9F0',
+        'on-surface': '#263448',
+        'surface-container-low': '#FFFFFF',
+        'surface-container': '#F3F7FA',
+        'surface-container-high': '#E8F2FF',
+        'on-surface-variant': '#515F75',
+        'outline': '#8392A9',
+        'outline-variant': '#D5E3FD',
+        'success': '#006B55',
+        'on-success': '#FFFFFF',
+        'warning': '#7A5900',
+        'on-warning': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Prompt"', 'sans-serif'],
+        'headline': ['"Prompt"', 'sans-serif'],
+        'title': ['"Prompt"', 'sans-serif'],
+        'body': ['"Noto Sans Thai"', 'sans-serif'],
+        'label': ['"Noto Sans Thai"', 'sans-serif'],
+        'accent': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'accent-stat': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '800' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@600;700&amp;family=Noto+Sans+Thai:wght@400;600&amp;family=Nunito:wght@700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <main class="min-h-screen w-full max-w-[390px] mx-auto bg-surface p-gutter-md flex flex-col gap-gutter-md">
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2">
+      <a href="../02-welcome-mobile/WelcomeMenuMobile.html" aria-label="กลับเมนูหลัก" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant shadow-sm">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <div class="flex-1">
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-on-surface">ใครกำลังเล่นอยู่?</h1>
+        <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">รองรับสูงสุด 5 โปรไฟล์ในเครื่อง</p>
+      </div>
+    </header>
+
+    <!-- Backup Row -->
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="min-h-[44px] px-3 py-2 rounded-full bg-surface-container-low border border-outline-variant inline-flex items-center justify-center gap-1.5 font-headline text-label-sm text-on-surface">
+        <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">upload_file</span>
+        <span data-design-text-token="label-sm">นำเข้าเซฟ</span>
+      </button>
+      <button type="button" class="min-h-[44px] px-3 py-2 rounded-full bg-surface-container-low border border-outline-variant inline-flex items-center justify-center gap-1.5 font-headline text-label-sm text-on-surface">
+        <span class="material-symbols-outlined text-title-md text-secondary" aria-hidden="true">download</span>
+        <span data-design-text-token="label-sm">ส่งออกเซฟ</span>
+      </button>
+    </div>
+
+    <!-- Profile List -->
+    <section class="flex flex-col gap-3">
+      <!-- Mint -->
+      <article class="rounded-xl bg-surface-container-low border-2 border-sky-blue shadow-sm p-gutter-md flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCMlVFippny5fIwmGM_yDXuMEllSAbCA4QbxTIIfSu1SRzCkT04whR9ojkk7JrOQO_yu6gNOmYzb6FmpWFjKI6LeDUxzMjo0R8nEVXKwW-Gz_mlw28QGoh2RykhhZDAnzcxPtI3Ze138V23Tv0w4qWwyYJ3lsZ2b5xxWafhnSeEfKdV41wprdXTB7hHMY7unCY3-obksddm9NBZD_icXsQefUI9rT4DKMy1D9sy_lttb7WTkg" alt="น้องมิ้นท์" class="w-14 h-14 rounded-full object-cover border-2 border-sky-blue" data-stitch-original-src="b0a3d32a39a2bc18===../../images/avatar_mint.jpg">
+            <div>
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">น้องมิ้นท์</h2>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">MintExplorer • Pre-A1</p>
+            </div>
+          </div>
+          <span data-design-text-token="label-sm" class="font-accent text-label-sm px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container">Lv. 4</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+          <div class="h-full w-2/3 rounded-full bg-secondary-mint"></div>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="../05-character-creator-mobile/CharacterCreatorMobile.html" class="flex-1 min-h-[44px] rounded-full bg-primary text-on-primary font-headline text-label-lg inline-flex items-center justify-center gap-1">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+            <span data-design-text-token="label-lg">เลือกเล่น</span>
+          </a>
+          <a href="../04-create-profile-mobile/ProfileCreationMobile.html" aria-label="แก้ไข" class="w-11 h-11 rounded-full bg-surface-container border border-outline-variant inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
+          </a>
+          <button type="button" aria-label="ลบ" class="w-11 h-11 rounded-full bg-coral-container text-error inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Tonkla -->
+      <article class="rounded-xl bg-surface-container-low border border-outline-variant shadow-sm p-gutter-md flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDhRI0oQLJVUMu5g-COQiqAL1RACASVMKJBcdDCX2GWt_sCL3j99EVFRaIp5h2fttcUXJgBt5nj8KOtzD2v4IU-H8ekHjupa_KQjg6IkXS5hO66OCnMRD0v72OuGvhIMjbGBPyjXueWJ_eB6Jzk0WaMkKIHfRkulhrHHHNuHjeZoelNDzBsj1rAsq7onxz3J5BFszia0zPTqy8aAYcUfHab6z8EJs69HMGolqPIOQwJhZbjkJBk" alt="ต้นกล้า" class="w-14 h-14 rounded-full object-cover border-2 border-secondary-mint" data-stitch-original-src="fe84d3174224d293===../../images/avatar_tonkla.jpg">
+            <div>
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">ต้นกล้า</h2>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">TonklaQuest • A1</p>
+            </div>
+          </div>
+          <span data-design-text-token="label-sm" class="font-accent text-label-sm px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container">Lv. 9</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+          <div class="h-full w-4/5 rounded-full bg-sky-blue"></div>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="../05-character-creator-mobile/CharacterCreatorMobile.html" class="flex-1 min-h-[44px] rounded-full bg-primary text-on-primary font-headline text-label-lg inline-flex items-center justify-center gap-1">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+            <span data-design-text-token="label-lg">เลือกเล่น</span>
+          </a>
+          <a href="../04-create-profile-mobile/ProfileCreationMobile.html" aria-label="แก้ไข" class="w-11 h-11 rounded-full bg-surface-container border border-outline-variant inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
+          </a>
+          <button type="button" aria-label="ลบ" class="w-11 h-11 rounded-full bg-coral-container text-error inline-flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Create New Profile -->
+      <a href="../04-create-profile-mobile/ProfileCreationMobile.html" class="min-h-[96px] rounded-xl bg-surface-container border-2 border-dashed border-sky-blue p-4 flex items-center justify-center gap-3 text-center">
+        <span class="material-symbols-outlined text-headline-md text-primary" aria-hidden="true">person_add</span>
+        <div class="text-left">
+          <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface block">สร้างโปรไฟล์ใหม่</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">ว่าง 2 ช่องจากทั้งหมด 5 โปรไฟล์</span>
+        </div>
+      </a>
+    </section>
+  </main>
+
+
+</body></html>

@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="th"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lingua Town — โลกผจญภัย 3D (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e7e587b960e1a972===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sky-blue': '#5799D2',
+        'secondary-mint': '#65BEA2',
+        'reward-yellow': '#F8C96B',
+        'accent-coral': '#F09B9D',
+        'story-purple': '#7666B3',
+        'warm-background': '#FFF9F0',
+        'dark-navy': '#263448',
+        'soft-surface': '#F3F7FA',
+        'sky-container': '#E8F2FF',
+        'mint-container': '#BAFFE6',
+        'reward-container': '#FFEFD6',
+        'coral-container': '#FFEDEC',
+        'purple-container': '#F5EEFF',
+        'primary': '#0E6398',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E8F2FF',
+        'on-primary-container': '#003353',
+        'secondary': '#006B55',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#BAFFE6',
+        'on-secondary-container': '#002118',
+        'tertiary': '#63539E',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#F5EEFF',
+        'on-tertiary-container': '#1E0757',
+        'surface': '#FFF9F0',
+        'on-surface': '#263448',
+        'surface-container-low': '#FFFFFF',
+        'surface-container': '#F3F7FA',
+        'surface-container-high': '#E8F2FF',
+        'on-surface-variant': '#515F75',
+        'outline': '#8392A9',
+        'outline-variant': '#D5E3FD',
+        'success': '#006B55',
+        'on-success': '#FFFFFF',
+        'warning': '#7A5900',
+        'on-warning': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Prompt"', 'sans-serif'],
+        'headline': ['"Prompt"', 'sans-serif'],
+        'title': ['"Prompt"', 'sans-serif'],
+        'body': ['"Noto Sans Thai"', 'sans-serif'],
+        'label': ['"Noto Sans Thai"', 'sans-serif'],
+        'accent': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'accent-stat': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '800' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@600;700&amp;family=Noto+Sans+Thai:wght@400;600&amp;family=Nunito:wght@700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <main class="relative min-h-screen w-full overflow-hidden flex flex-col justify-between p-gutter-lg">
+    <!-- Third-Person 3D Lingua Town Gameplay Scene -->
+    <div class="absolute inset-0 z-0">
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrCNaMI-wlKQ868dZKo_vFO0ZmFCfgM6cNFeWm2qWhfbFRAohQfBY9Wx0XX9XEJUHYXIJuK8zTg0ZSuimGOJd4_y-rPDT4gIA_R_ZMbMgA7WfHWTySeiiWYHv4JAeBTWivHGXq1tYnKosLdVZmC0IY9MNmPcOTDd4KyEb5w4EjcPhnbBwWhOyyrtDw5dxSB49VSRAWqxyn0hTHHo8E6PTtG-p7gvhZ8D6TBVLF17xzikfQ2Ia40UOzsboX2eGQoTF6U" alt="มุมมองบุคคลที่สามในเมือง Lingua Town ขณะเดินสำรวจจัตุรัส" class="w-full h-full object-cover object-center" data-stitch-original-src="0ac4df0b1b5463d2===../../images/lingua_town_gameplay_bg.jpg">
+      <div class="absolute inset-0 bg-gradient-to-b from-dark-navy/25 via-transparent to-dark-navy/40"></div>
+    </div>
+
+    <!-- Top HUD Row: Player Status + Active Quest | Mini-Map + Global Shortcuts -->
+    <header class="relative z-10 max-w-[1380px] w-full mx-auto flex flex-wrap items-start justify-between gap-gutter-md">
+      <!-- Left HUD Stack: Player Card + Personal Quest Tracker -->
+      <div class="flex flex-col gap-gutter-sm max-w-sm">
+        <!-- Player Portrait, Level, EXP, Coins -->
+        <div class="rounded-2xl bg-surface-container-low border-2 border-outline-variant shadow-lg p-3 flex items-center gap-3">
+          <a href="../05-character-creator-desktop/CharacterCreatorDesktop.html" aria-label="ปรับแต่งตัวละคร" class="relative shrink-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCMlVFippny5fIwmGM_yDXuMEllSAbCA4QbxTIIfSu1SRzCkT04whR9ojkk7JrOQO_yu6gNOmYzb6FmpWFjKI6LeDUxzMjo0R8nEVXKwW-Gz_mlw28QGoh2RykhhZDAnzcxPtI3Ze138V23Tv0w4qWwyYJ3lsZ2b5xxWafhnSeEfKdV41wprdXTB7hHMY7unCY3-obksddm9NBZD_icXsQefUI9rT4DKMy1D9sy_lttb7WTkg" alt="รูปโปรไฟล์ น้องมิ้นท์" class="w-14 h-14 rounded-full object-cover border-2 border-sky-blue" data-stitch-original-src="b0a3d32a39a2bc18===../../images/avatar_mint.jpg">
+            <span data-design-text-token="label-sm" class="absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full bg-primary text-on-primary font-accent text-label-sm border border-surface-container-low tabular-nums">Lv.4</span>
+          </a>
+
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate">NamsaiSky</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-reward-container text-on-surface font-accent text-label-sm tabular-nums shrink-0">
+                <span class="material-symbols-outlined text-title-md text-warning" aria-hidden="true">monetization_on</span>
+                <span data-design-text-token="label-sm">250</span>
+              </span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-surface-container overflow-hidden border border-outline-variant">
+              <div class="h-full w-2/3 rounded-full bg-secondary-mint"></div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-accent text-label-sm text-primary tabular-nums">340 / 500 EXP</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary">เรียนรู้สบายๆ ไม่กดดัน</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Personal Quest Tracker -->
+        <aside aria-label="ภารกิจประจำตัว" class="rounded-2xl bg-surface-container-low border-2 border-story-purple/40 shadow-lg p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-container text-on-tertiary-container font-headline text-label-sm">
+              <span class="material-symbols-outlined text-title-md text-tertiary" aria-hidden="true">auto_stories</span>
+              <span data-design-text-token="label-sm">ภารกิจประจำตัว • บทที่ 1</span>
+            </span>
+            <span data-design-text-token="label-sm" class="font-accent text-label-sm text-primary tabular-nums">+100 EXP</span>
+          </div>
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Welcome to Town: ทักทายครู Emma</h2>
+          <div class="flex items-center gap-2 text-on-surface-variant">
+            <span class="material-symbols-outlined text-title-md text-secondary" aria-hidden="true">radio_button_checked</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">เดินไปที่หน้า Word Academy แล้วกด E เพื่อคุย</span>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Right HUD Stack: Mini-Map + Menu Shortcuts -->
+      <div class="flex items-start gap-gutter-sm">
+        <!-- Stylized Lingua Town Mini-Map -->
+        <div class="w-52 rounded-2xl bg-surface-container-low border-2 border-outline-variant shadow-lg p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">แผนที่เมือง</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Welcome Plaza</span>
+          </div>
+          <div class="relative h-24 rounded-xl bg-sky-container border border-outline-variant overflow-hidden p-2">
+            <!-- Town Location Pins -->
+            <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface-container-low text-label-sm font-label text-on-surface shadow-sm">Academy !</span>
+            <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-surface-container-low text-label-sm font-label text-on-surface shadow-sm">Café</span>
+            <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-mint-container text-on-secondary-container text-label-sm font-label shadow-sm">Park</span>
+            <!-- Player Position Dot -->
+            <span class="absolute bottom-4 left-10 w-3.5 h-3.5 rounded-full bg-primary ring-4 ring-reward-yellow" title="ตำแหน่งของคุณ"></span>
+          </div>
+        </div>
+
+        <!-- Global Controls: Profile, Accessibility, Pause -->
+        <div class="flex flex-col gap-2">
+          <a href="../03-profiles-desktop/ProfileSelectionDesktop.html" aria-label="สลับโปรไฟล์" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-container-low text-on-surface border border-outline-variant shadow-md hover:bg-surface-container-high">
+            <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">group</span>
+          </a>
+          <a href="../02-welcome-desktop/WelcomeMenuDesktop.html" aria-label="พักเกม (ESC)" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-container-low text-on-surface border border-outline-variant shadow-md hover:bg-surface-container-high">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">pause</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Center Floating NPC Interaction Prompt + Live Movement Feedback -->
+    <section class="relative z-10 max-w-[1200px] w-full mx-auto flex flex-col items-center justify-center gap-gutter-md my-auto pointer-events-none">
+      <!-- Movement / Jump Status Pill (updates when user clicks controls or presses keys) -->
+      <div id="action-status" class="pointer-events-auto inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-dark-navy/85 text-surface shadow-md">
+        <span class="material-symbols-outlined text-title-md text-reward-yellow" aria-hidden="true">directions_walk</span>
+        <span id="action-status-text" data-design-text-token="label-sm" class="font-label text-label-sm">กำลังยืนอยู่กลาง Welcome Plaza • ลองกดปุ่มควบคุมด้านล่างได้!</span>
+      </div>
+
+      <!-- Floating NPC Emma Interaction Prompt -->
+      <div class="pointer-events-auto flex flex-col items-center gap-2">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-reward-yellow text-dark-navy font-accent text-label-sm shadow-md">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">priority_high</span>
+          <span data-design-text-token="label-sm">Emma (English Teacher)</span>
+        </div>
+
+        <button type="button" onclick="toggleDialogue()" class="inline-flex items-center gap-2.5 min-h-12 px-5 py-2.5 rounded-full bg-surface-container-low text-on-surface border-2 border-primary shadow-xl hover:bg-primary-container focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50">
+          <span data-design-text-token="label-lg" class="px-2.5 py-0.5 rounded-md bg-primary text-on-primary font-accent text-label-lg">E</span>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg">พูดคุยกับครู Emma (เริ่มภารกิจ!)</span>
+        </button>
+      </div>
+
+      <!-- Interactive Quick Dialogue Preview Modal -->
+      <div id="emma-dialogue" class="hidden pointer-events-auto w-full max-w-xl rounded-2xl bg-surface-container-low border-2 border-sky-blue shadow-2xl p-gutter-lg flex-col gap-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCx4GWM_9D7Pt1bn4gRdYDv5qSVPIAneCXKUFUYfhkerpFM0s3cokxIyJRISOZlElCfblpg0UgIIABruzMKtvfOxV201mFh40g27ud4fei2-A6r5cYPqiis8MhQHbxhz-L_jfBSVAI9JT2zvtU6udyEKCoNz2SfXtURVmonTiMLZcf_g_vKOHW_lsrrTNYrx45_faaMoYnriuaA8JVt_UxCw0fhszphaMH417UXvfvb6vfMVxvs9WkgJEn8" alt="ครู Emma" class="w-14 h-14 rounded-full object-cover border-2 border-secondary-mint" data-stitch-original-src="e2db725a9441f5a3===../../images/npc_emma_portrait.jpg">
+            <div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Emma • ครูสอนภาษาอังกฤษ</h3>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-secondary">คำบรรยายภาษาไทยเปิดอยู่</span>
+            </div>
+          </div>
+          <button type="button" onclick="toggleDialogue()" aria-label="ปิดหน้าต่างสนทนา" class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div class="rounded-xl bg-surface-container p-3.5 flex flex-col gap-1">
+          <p data-design-text-token="body-lg" class="font-accent text-body-lg text-on-surface">&#34;Welcome to Lingua Town! Ready to learn your first English greetings?&#34;</p>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">ยินดีต้อนรับสู่เมือง Lingua Town! พร้อมเรียนรู้คำทักทายภาษาอังกฤษคำแรกหรือยังคะ?</p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="toggleDialogue()" class="min-h-12 px-5 py-2 rounded-full bg-primary text-on-primary font-headline text-label-lg">
+            <span data-design-text-token="label-lg">รับภารกิจ (+100 EXP)</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom HUD Row: Game Action Bar + Desktop Keyboard Controls -->
+    <footer class="relative z-10 max-w-[1380px] w-full mx-auto flex flex-wrap items-end justify-between gap-gutter-md">
+      <!-- Keyboard & Movement Simulation Strip -->
+      <div class="rounded-2xl bg-surface-container-low border border-outline-variant shadow-lg px-4 py-3 flex items-center gap-3">
+        <button type="button" onclick="triggerMove(&#39;เดินสำรวจเมือง (WASD)&#39;)" class="inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-primary-container font-label text-label-sm text-on-surface">
+          <span class="px-2 py-0.5 rounded bg-dark-navy text-surface font-accent">WASD</span>
+          <span data-design-text-token="label-sm">เดิน</span>
+        </button>
+        <button type="button" onclick="triggerMove(&#39;วิ่งเร็ว! (Shift)&#39;)" class="inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-primary-container font-label text-label-sm text-on-surface">
+          <span class="px-2 py-0.5 rounded bg-dark-navy text-surface font-accent">Shift</span>
+          <span data-design-text-token="label-sm">วิ่ง</span>
+        </button>
+        <button type="button" onclick="triggerMove(&#39;กระโดด! (Space)&#39;)" class="inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-primary-container font-label text-label-sm text-on-surface">
+          <span class="px-2 py-0.5 rounded bg-dark-navy text-surface font-accent">Space</span>
+          <span data-design-text-token="label-sm">กระโดด</span>
+        </button>
+        <button type="button" onclick="toggleDialogue()" class="inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container font-label text-label-sm">
+          <span class="px-2 py-0.5 rounded bg-primary text-on-primary font-accent">E</span>
+          <span data-design-text-token="label-sm">คุยกับ NPC</span>
+        </button>
+      </div>
+
+      <!-- Quick Feature Dock: Inventory, Learning Hub, Wardrobe -->
+      <nav aria-label="เมนูลัดในเกม" class="flex items-center gap-gutter-sm">
+        <a href="../05-character-creator-desktop/CharacterCreatorDesktop.html" class="inline-flex items-center gap-2 min-h-12 px-4 py-2.5 rounded-full bg-surface-container-low text-on-surface border-2 border-outline-variant shadow-md hover:bg-surface-container-high">
+          <span class="material-symbols-outlined text-title-lg text-tertiary" aria-hidden="true">checkroom</span>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg">ตู้เสื้อผ้า</span>
+        </a>
+
+        <button type="button" onclick="triggerMove(&#39;เปิดกระเป๋าไอเทม: สมุดคำศัพท์, แผนที่เมือง&#39;)" class="inline-flex items-center gap-2 min-h-12 px-4 py-2.5 rounded-full bg-surface-container-low text-on-surface border-2 border-outline-variant shadow-md hover:bg-surface-container-high">
+          <span class="material-symbols-outlined text-title-lg text-warning" aria-hidden="true">backpack</span>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg">กระเป๋า</span>
+        </button>
+
+        <button type="button" onclick="toggleDialogue()" class="inline-flex items-center gap-2 min-h-12 px-5 py-2.5 rounded-full bg-secondary text-on-secondary border-b-4 border-on-secondary-container/30 shadow-lg hover:brightness-110">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">school</span>
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg">โหมดการเรียนรู้</span>
+        </button>
+      </nav>
+    </footer>
+  </main>
+
+  <script>
+    function triggerMove(msg) {
+      document.getElementById('action-status-text').textContent = msg;
+    }
+    function toggleDialogue() {
+      const box = document.getElementById('emma-dialogue');
+      box.classList.toggle('hidden');
+      box.classList.toggle('flex');
+    }
+  </script>
+
+
+</body></html>

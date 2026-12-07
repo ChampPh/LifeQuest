@@ -1,0 +1,197 @@
+<!DOCTYPE html><html lang="th"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>สร้างโปรไฟล์ผู้เล่น — LifeQuest English World (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e7e587b960e1a972===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sky-blue': '#5799D2',
+        'secondary-mint': '#65BEA2',
+        'reward-yellow': '#F8C96B',
+        'accent-coral': '#F09B9D',
+        'story-purple': '#7666B3',
+        'warm-background': '#FFF9F0',
+        'dark-navy': '#263448',
+        'soft-surface': '#F3F7FA',
+        'sky-container': '#E8F2FF',
+        'mint-container': '#BAFFE6',
+        'reward-container': '#FFEFD6',
+        'coral-container': '#FFEDEC',
+        'purple-container': '#F5EEFF',
+        'primary': '#0E6398',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E8F2FF',
+        'on-primary-container': '#003353',
+        'secondary': '#006B55',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#BAFFE6',
+        'on-secondary-container': '#002118',
+        'tertiary': '#63539E',
+        'on-tertiary': '#FFFFFF',
+        'tertiary-container': '#F5EEFF',
+        'on-tertiary-container': '#1E0757',
+        'surface': '#FFF9F0',
+        'on-surface': '#263448',
+        'surface-container-low': '#FFFFFF',
+        'surface-container': '#F3F7FA',
+        'surface-container-high': '#E8F2FF',
+        'on-surface-variant': '#515F75',
+        'outline': '#8392A9',
+        'outline-variant': '#D5E3FD',
+        'success': '#006B55',
+        'on-success': '#FFFFFF',
+        'warning': '#7A5900',
+        'on-warning': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        '2xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Prompt"', 'sans-serif'],
+        'headline': ['"Prompt"', 'sans-serif'],
+        'title': ['"Prompt"', 'sans-serif'],
+        'body': ['"Noto Sans Thai"', 'sans-serif'],
+        'label': ['"Noto Sans Thai"', 'sans-serif'],
+        'accent': ['"Nunito"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'accent-stat': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '800' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '260ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@600;700&amp;family=Noto+Sans+Thai:wght@400;600&amp;family=Nunito:wght@700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <main class="min-h-screen w-full max-w-[390px] mx-auto bg-surface p-gutter-md flex flex-col gap-gutter-md pb-8">
+    <!-- Top Bar -->
+    <header class="flex items-center gap-3">
+      <a href="../03-profiles-mobile/ProfileSelectionMobile.html" aria-label="ย้อนกลับ" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant shadow-sm shrink-0">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      </a>
+      <div>
+        <h1 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-on-surface">สร้างโปรไฟล์ใหม่</h1>
+        <p data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">ขั้นตอนที่ 1/2 • ไม่ต้องใช้ชื่อจริงหรืออีเมล</p>
+      </div>
+    </header>
+
+    <form class="flex flex-col gap-gutter-md">
+      <!-- Names -->
+      <section class="rounded-xl bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-3">
+        <label class="flex flex-col gap-1">
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface">ชื่อเล่นผู้เล่น (Nickname)</span>
+          <input type="text" value="น้ำใส" class="w-full min-h-[48px] px-3.5 rounded-md bg-surface-container border border-outline-variant text-body-lg">
+        </label>
+        <label class="flex flex-col gap-1">
+          <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface">ชื่อตัวละคร (Character Name)</span>
+          <input type="text" value="NamsaiSky" class="w-full min-h-[48px] px-3.5 rounded-md bg-surface-container border border-outline-variant text-body-lg">
+        </label>
+      </section>
+
+      <!-- Learning Goal -->
+      <section class="rounded-xl bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-2.5">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">เป้าหมายการเรียน</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" class="min-h-[52px] p-2.5 rounded-lg border-2 border-primary bg-primary-container/60 text-left flex items-center gap-2">
+            <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">menu_book</span>
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">คำศัพท์</span>
+          </button>
+          <button type="button" class="min-h-[52px] p-2.5 rounded-lg border border-outline-variant bg-surface-container text-left flex items-center gap-2">
+            <span class="material-symbols-outlined text-title-lg text-tertiary" aria-hidden="true">extension</span>
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">ไวยากรณ์</span>
+          </button>
+          <button type="button" class="min-h-[52px] p-2.5 rounded-lg border border-outline-variant bg-surface-container text-left flex items-center gap-2">
+            <span class="material-symbols-outlined text-title-lg text-secondary" aria-hidden="true">forum</span>
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">บทสนทนา</span>
+          </button>
+          <button type="button" class="min-h-[52px] p-2.5 rounded-lg border border-outline-variant bg-surface-container text-left flex items-center gap-2">
+            <span class="material-symbols-outlined text-title-lg text-warning" aria-hidden="true">public</span>
+            <span data-design-text-token="label-sm" class="font-headline text-label-sm text-on-surface">ทั่วไป</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Starting Level -->
+      <section class="rounded-xl bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-2.5">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">ระดับเริ่มต้น (Starting Level)</h2>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" class="min-h-[48px] rounded-lg border-2 border-primary bg-primary-container/60 font-accent text-label-lg text-primary">Pre-A1</button>
+          <button type="button" class="min-h-[48px] rounded-lg border border-outline-variant bg-surface-container font-accent text-label-lg text-on-surface">A1</button>
+          <button type="button" class="min-h-[48px] rounded-lg border border-outline-variant bg-surface-container font-accent text-label-lg text-on-surface">A2</button>
+        </div>
+      </section>
+
+      <!-- Accessibility -->
+      <section class="rounded-xl bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-2">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">การเข้าถึง (Accessibility)</h2>
+        <label class="flex items-center justify-between py-1.5">
+          <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">คำบรรยายและแจ้งเตือนด้วยภาพ</span>
+          <input type="checkbox" checked class="w-5 h-5 rounded text-primary">
+        </label>
+        <label class="flex items-center justify-between py-1.5">
+          <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">ตัวอักษรขนาดใหญ่พิเศษ</span>
+          <input type="checkbox" class="w-5 h-5 rounded text-primary">
+        </label>
+      </section>
+
+      <a href="../05-character-creator-mobile/CharacterCreatorMobile.html" class="w-full min-h-14 rounded-full bg-primary text-on-primary border-b-4 border-on-primary-container/30 shadow-lg inline-flex items-center justify-center gap-2 font-headline text-label-lg">
+        <span data-design-text-token="label-lg">ถัดไป: ออกแบบตัวละคร 3D</span>
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_forward</span>
+      </a>
+    </form>
+  </main>
+
+
+</body></html>
