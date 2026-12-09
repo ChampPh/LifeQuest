@@ -164,9 +164,41 @@
   font-weight: 800;
 }
 
-/* Accessibility: Extra Large Text Mode */
+/* UI Scale Modes (Small / Medium / Large) + Accessibility Large Text */
+html.ui-scale-compact {
+  font-size: 14px;
+}
+
+html.ui-scale-normal {
+  font-size: 15.5px;
+}
+
+html.ui-scale-large {
+  font-size: 17.5px;
+}
+
 html.a11y-large-text {
-  font-size: 18px;
+  font-size: 18.5px;
+}
+
+html.ui-scale-compact .hud-scale-box {
+  transform: scale(0.9);
+  transform-origin: top left;
+}
+
+html.ui-scale-compact .hud-scale-box-right {
+  transform: scale(0.9);
+  transform-origin: top right;
+}
+
+html.ui-scale-large .hud-scale-box {
+  transform: scale(1.04);
+  transform-origin: top left;
+}
+
+html.ui-scale-large .hud-scale-box-right {
+  transform: scale(1.04);
+  transform-origin: top right;
 }
 
 html.a11y-large-text .text-body-md {
@@ -200,3 +232,45 @@ html.a11y-reduced-motion *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Bright Cartoon Studio Backdrop & Luminous Glassmorphism */
+.studio-mesh-bg {
+  background-color: #f4f9ff;
+  background-image:
+    radial-gradient(at 12% 14%, rgba(169, 217, 255, 0.62) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(186, 255, 230, 0.55) 0px, transparent 46%),
+    radial-gradient(at 80% 85%, rgba(255, 226, 178, 0.55) 0px, transparent 48%),
+    radial-gradient(at 15% 88%, rgba(240, 219, 255, 0.5) 0px, transparent 50%);
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 12px 32px rgba(38, 52, 72, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.glass-card-soft {
+  background: rgba(255, 255, 255, 0.62);
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 6px 18px rgba(38, 52, 72, 0.06);
+}
+
+/* Mobile & Software-WebGL safe luminous HUD glass (no costly backdrop-filter over active WebGL canvas) */
+.glass-hud {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.9), rgba(240, 247, 255, 0.82));
+  border: 1.5px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 8px 24px rgba(38, 52, 72, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.glass-hud-dark {
+  background: linear-gradient(155deg, rgba(38, 52, 72, 0.88), rgba(25, 36, 52, 0.82));
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24);
+}
+

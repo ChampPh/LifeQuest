@@ -1,37 +1,81 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackpackModal } from '../components/BackpackModal';
-import { LinguaTownCanvas, type PlayerWorldState, type WorldControlsApi } from '../components/LinguaTownCanvas';
+import { AccessibilityModal } from '../components/AccessibilityModal';
+import { BackpackModal, type BackpackTab } from '../components/BackpackModal';
+import { FullMapModal } from '../components/FullMapModal';
+import {
+  LinguaTownCanvas,
+  type PlayerWorldState,
+  type WorldControlsApi,
+} from '../components/LinguaTownCanvas';
+import { PropInspectCard } from '../components/PropInspectCard';
 import { QuestModal } from '../components/QuestModal';
 import { SafeImage } from '../components/SafeImage';
+import { ShopModal } from '../components/ShopModal';
 import { useGame } from '../context/GameContext';
-import { LINGUA_QUESTS } from '../data/curriculum';
+import { LINGUA_QUESTS, TOWN_ZONES, WORLD_PROPS } from '../data/curriculum';
 import { UI_COPY } from '../data/translations';
-import type { NpcId, QuestDefinition } from '../types/game';
+import type {
+  GraphicsQualityId,
+  NpcId,
+  QuestDefinition,
+  TimeOfDayId,
+  UiScaleId,
+  WeatherModeId,
+  WorldPropDefinition,
+} from '../types/game';
+import { isSrsDue } from '../utils/srsEngine';
 
 export function LinguaTownHudScreen() {
-  const { activeProfile, navigate, uiLanguage } = useGame();
+  const {
+    activeProfile,
+    navigate,
+    uiLanguage,
+    discoverWorldProp,
+    updateWorldAtmosphere,
+    updateActiveAccessibility,
+    updateUiScale,
+    updateGraphicsQuality,
+    setEditingProfileId,
+    showToast,
+  } = useGame();
   const copy = UI_COPY[uiLanguage];
   const isTh = uiLanguage === 'th';
 
   const controlsApiRef = useRef<WorldControlsApi | null>(null);
   const [worldState, setWorldState] = useState<PlayerWorldState>({
     x: 0,
-    z: 3.6,
+    z: 4.2,
     zoneName: 'Welcome Plaza',
+    zoneNameTh: 'จัตุรัสกลางเมือง',
     nearestNpc: null,
+    nearestProp: null,
     statusAction: 'idle',
+    effectiveDayPhase: 'morning',
+    activeQualityTier: 'high',
+    currentFps: 60,
   });
   const [customStatusMsg, setCustomStatusMsg] = useState<string | null>(null);
   const [activeQuest, setActiveQuest] = useState<QuestDefinition | null>(null);
+  const [inspectedProp, setInspectedProp] = useState<{
+    prop: WorldPropDefinition;
+    wasNew: boolean;
+  } | null>(null);
   const [backpackOpen, setBackpackOpen] = useState(false);
+  const [backpackTab, setBackpackTab] = useState<BackpackTab>('atlas');
+  const [fullMapOpen, setFullMapOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [pauseOpen, setPauseOpen] = useState(false);
+  const [settingsMode, setSettingsMode] = useState<'accessibility' | 'settings' | null>(null);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [sprinting, setSprinting] = useState(false);
+  const [autoSprinting, setAutoSprinting] = useState(false);
 
-  // Mobile Virtual Joystick tracking
+  // Silky Analog Virtual Joystick tracking
   const joystickRef = useRef<HTMLDivElement>(null);
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
   const draggingRef = useRef(false);
+  const joyPointerIdRef = useRef<number | null>(null);
 
-  // Find current primary quest (first incomplete or chapter 1)
   const primaryQuest =
     LINGUA_QUESTS.find((q) => !activeProfile.completedQuests.includes(q.id)) || LINGUA_QUESTS[0];
 
@@ -41,21 +85,49 @@ export function LinguaTownHudScreen() {
 
   const handleOpenNpc = useCallback((npcId: NpcId) => {
     const found = LINGUA_QUESTS.find((q) => q.npcId === npcId) || LINGUA_QUESTS[0];
+    setInspectedProp(null);
+    setPauseOpen(false);
     setActiveQuest(found);
   }, []);
 
-  // ESC shortcut to pause/exit or close modals
+  const handleInspectProp = useCallback(
+    (prop: WorldPropDefinition) => {
+      const wasNew = discoverWorldProp(
+        prop.id,
+        prop.wordEn,
+        prop.rewardExp,
+        prop.rewardCoins
+      );
+      setActiveQuest(null);
+      setPauseOpen(false);
+      setInspectedProp({ prop, wasNew });
+      if (wasNew) {
+        showToast(
+          isTh
+            ? `ค้นพบคำศัพท์ "${prop.wordEn}" (+${prop.rewardExp} EXP · +${prop.rewardCoins} Coins)`
+            : `Discovered "${prop.wordEn}"! (+${prop.rewardExp} EXP · +${prop.rewardCoins} Coins)`
+        );
+      }
+    },
+    [discoverWorldProp, isTh, showToast]
+  );
+
+  // ESC shortcut
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (activeQuest) setActiveQuest(null);
+        if (settingsMode) setSettingsMode(null);
+        else if (activeQuest) setActiveQuest(null);
+        else if (inspectedProp) setInspectedProp(null);
+        else if (fullMapOpen) setFullMapOpen(false);
+        else if (shopOpen) setShopOpen(false);
         else if (backpackOpen) setBackpackOpen(false);
-        else navigate('welcome');
+        else setPauseOpen((p) => !p);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeQuest, backpackOpen, navigate]);
+  }, [settingsMode, activeQuest, inspectedProp, fullMapOpen, shopOpen, backpackOpen]);
 
   const handleWorldUpdate = useCallback((next: PlayerWorldState) => {
     setWorldState(next);
@@ -67,7 +139,7 @@ export function LinguaTownHudScreen() {
     const rect = el.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.34;
+    const maxR = rect.width * 0.36;
     let dx = clientX - cx;
     let dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
@@ -76,23 +148,45 @@ export function LinguaTownHudScreen() {
       dy = (dy / dist) * maxR;
     }
     setKnobOffset({ x: dx, y: dy });
-    controlsApiRef.current?.setVirtualInput(dx / maxR, dy / maxR);
+
+    const ratio = dist / maxR;
+    if (ratio < 0.12) {
+      controlsApiRef.current?.setVirtualInput(0, 0);
+      setAutoSprinting(false);
+      controlsApiRef.current?.setSprint(sprinting);
+      return;
+    }
+
+    const scaled = (Math.min(1, ratio) - 0.12) / 0.88;
+    const nx = (dx / Math.max(1, dist)) * scaled;
+    const ny = (dy / Math.max(1, dist)) * scaled;
+    controlsApiRef.current?.setVirtualInput(nx, ny);
+
+    const outerSprint = ratio >= 0.82;
+    setAutoSprinting(outerSprint);
+    controlsApiRef.current?.setSprint(sprinting || outerSprint);
   };
 
   const releaseJoystick = () => {
     draggingRef.current = false;
+    joyPointerIdRef.current = null;
     setKnobOffset({ x: 0, y: 0 });
+    setAutoSprinting(false);
     controlsApiRef.current?.setVirtualInput(0, 0);
+    controlsApiRef.current?.setSprint(sprinting);
   };
+
+  const dueSrsCount = activeProfile.learnedWords.filter((w) =>
+    isSrsDue(activeProfile.srsProgress[w])
+  ).length;
 
   const expPct = Math.min(
     100,
     Math.round((activeProfile.exp / Math.max(1, activeProfile.expToNext)) * 100)
   );
 
-  // Convert world coordinates [-16..16] into mini-map percentages [10%..90%]
-  const mapLeftPct = Math.min(88, Math.max(10, ((worldState.x + 16) / 32) * 100));
-  const mapTopPct = Math.min(84, Math.max(14, ((worldState.z + 16) / 32) * 100));
+  const mapLeftPct = Math.min(90, Math.max(10, ((worldState.x + 28) / 56) * 100));
+  const mapTopPct = Math.min(90, Math.max(10, ((worldState.z + 28) / 56) * 100));
 
   const statusText =
     customStatusMsg ||
@@ -102,15 +196,15 @@ export function LinguaTownHudScreen() {
         : 'Jumping! (Space)'
       : worldState.statusAction === 'run'
       ? isTh
-        ? `กำลังวิ่งสำรวจ ${worldState.zoneName} (Shift)`
-        : `Running in ${worldState.zoneName} (Shift)`
+        ? `กำลังวิ่งสำรวจ ${worldState.zoneName}`
+        : `Running in ${worldState.zoneName}`
       : worldState.statusAction === 'walk'
       ? isTh
-        ? `กำลังเดินสำรวจ ${worldState.zoneName} (WASD)`
-        : `Walking in ${worldState.zoneName} (WASD)`
+        ? `กำลังเดินสำรวจ ${worldState.zoneName}`
+        : `Walking in ${worldState.zoneName}`
       : isTh
-      ? `กำลังยืนอยู่กลาง ${worldState.zoneName} • ลองกดปุ่มควบคุมด้านล่างได้!`
-      : `Standing in ${worldState.zoneName} • Use WASD or controls below!`);
+      ? `${worldState.zoneName} · ลากฉากเพื่อหมุนมุมกล้อง / แตะสิ่งของเพื่อเรียนคำศัพท์`
+      : `${worldState.zoneName} · Drag scene to look around · Tap objects to learn!`);
 
   const triggerBriefWalk = () => {
     setCustomStatusMsg(isTh ? 'เดินสำรวจเมือง (WASD)' : 'Explore Town (WASD)');
@@ -121,49 +215,97 @@ export function LinguaTownHudScreen() {
     }, 550);
   };
 
+  const cycleTimeOfDay = () => {
+    const order: TimeOfDayId[] = ['morning', 'sunset', 'night', 'auto'];
+    const curIdx = order.indexOf(activeProfile.worldAtmosphere.timeOfDay);
+    const next = order[(curIdx + 1) % order.length];
+    updateWorldAtmosphere({ timeOfDay: next });
+  };
+
+  const cycleWeather = () => {
+    const order: WeatherModeId[] = ['clear', 'rain', 'fireflies'];
+    const curIdx = order.indexOf(activeProfile.worldAtmosphere.weather);
+    const next = order[(curIdx + 1) % order.length];
+    updateWorldAtmosphere({ weather: next });
+  };
+
+  const timeLabel = () => {
+    const t = activeProfile.worldAtmosphere.timeOfDay;
+    if (t === 'sunset') return isTh ? 'ยามเย็น' : 'Sunset';
+    if (t === 'night') return isTh ? 'กลางคืน' : 'Night';
+    if (t === 'auto') return isTh ? 'อัตโนมัติ' : 'Auto Sky';
+    return isTh ? 'ยามเช้า' : 'Morning';
+  };
+
+  const weatherLabel = () => {
+    const w = activeProfile.worldAtmosphere.weather;
+    if (w === 'rain') return isTh ? 'ฝนปรอย' : 'Light Rain';
+    if (w === 'fireflies') return isTh ? 'หิ่งห้อย' : 'Fireflies';
+    return isTh ? 'ฟ้าใส' : 'Clear';
+  };
+
+  const handleTriggerPrimaryContext = () => {
+    if (worldState.nearestProp && !worldState.nearestNpc) {
+      handleInspectProp(worldState.nearestProp);
+    } else {
+      handleOpenNpc(promptNpcId);
+    }
+  };
+
   return (
-    <main className="relative min-h-screen w-full overflow-hidden flex flex-col justify-between p-gutter-md md:p-gutter-lg select-none">
-      {/* Real Playable 3D Lingua Town World */}
+    <main className="relative h-[100dvh] w-full overflow-hidden flex flex-col justify-between p-2.5 sm:p-4 md:p-gutter-lg select-none">
+      {/* Real Playable Expanded 3D Lingua Town World */}
       <LinguaTownCanvas
         appearance={activeProfile.appearance}
         reducedMotion={activeProfile.accessibility.reducedMotion}
+        atmosphere={activeProfile.worldAtmosphere}
+        graphicsQuality={activeProfile.graphicsQuality}
+        discoveredProps={activeProfile.discoveredProps}
         onWorldUpdate={handleWorldUpdate}
         onInteractNpc={handleOpenNpc}
+        onInspectProp={handleInspectProp}
         controlsApiRef={controlsApiRef}
       />
 
-      {/* Top HUD Row: Player Status + Active Quest | Mini-Map + Global Shortcuts */}
-      <header className="relative z-10 max-w-[1380px] w-full mx-auto flex flex-col md:flex-row md:items-start justify-between gap-2 md:gap-gutter-md pointer-events-none">
-        {/* Left HUD Stack: Player Card + Personal Quest Tracker */}
-        <div className="flex flex-col gap-2 md:gap-gutter-sm w-full md:max-w-sm pointer-events-auto">
-          {/* Mobile Compact Player Pill + Pause */}
-          <div className="flex md:hidden items-center justify-between gap-2">
-            <div className="flex-1 rounded-full bg-surface-container-low border border-outline-variant shadow-md p-1.5 pr-3 flex items-center gap-2 min-w-0">
+      {/* Top HUD Row */}
+      <header className="relative z-10 max-w-[1380px] w-full mx-auto flex flex-col md:flex-row md:items-start justify-between gap-1.5 md:gap-gutter-md pointer-events-none">
+        {/* Left HUD Stack */}
+        <div className="flex flex-col gap-1.5 w-full md:max-w-[330px] pointer-events-auto hud-scale-box">
+          {/* Mobile Compact Single-Row Top Bar (<= 15% height) */}
+          <div className="flex md:hidden items-center justify-between gap-1.5">
+            <div className="flex-1 rounded-full glass-hud p-1 pr-2.5 flex items-center gap-1.5 min-w-0">
               <button
                 type="button"
                 onClick={() => navigate('character-creator')}
-                aria-label="ปรับแต่งตัวละคร"
+                aria-label={isTh ? 'แต่งตัวละคร' : 'Customize Avatar'}
                 className="shrink-0 cursor-pointer"
               >
                 <SafeImage
                   src={activeProfile.avatarUrl}
                   alt={activeProfile.nickname}
-                  className="w-10 h-10 rounded-full object-cover border-2 border-sky-blue"
+                  className="w-7 h-7 rounded-full object-cover border-2 border-sky-blue"
                   fallbackIcon="person"
                 />
               </button>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-title text-label-sm text-on-surface truncate">
-                    {activeProfile.characterName} • Lv.{activeProfile.level}
+                  <span className="font-title text-[11px] text-on-surface truncate">
+                    {activeProfile.characterName} · Lv.{activeProfile.level}
                   </span>
-                  <span className="font-accent text-label-sm text-warning tabular-nums shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShopOpen(true)}
+                    className="inline-flex items-center gap-0.5 font-accent text-[11px] text-warning tabular-nums shrink-0 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
+                      monetization_on
+                    </span>
                     {activeProfile.coins}
-                  </span>
+                  </button>
                 </div>
-                <div className="w-full h-2 rounded-full bg-surface-container overflow-hidden mt-0.5">
+                <div className="w-full h-1.5 rounded-full bg-sky-container/80 overflow-hidden mt-0.5">
                   <div
-                    className="h-full rounded-full bg-secondary-mint transition-all duration-300"
+                    className="h-full rounded-full bg-gradient-to-r from-secondary-mint to-sky-blue transition-all duration-300"
                     style={{ width: `${Math.max(8, expPct)}%` }}
                   />
                 </div>
@@ -172,18 +314,67 @@ export function LinguaTownHudScreen() {
 
             <button
               type="button"
-              onClick={() => navigate('welcome')}
-              aria-label="พักเกม"
-              className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant shadow-md inline-flex items-center justify-center shrink-0 cursor-pointer"
+              onClick={() => setFullMapOpen(true)}
+              aria-label={isTh ? 'เปิดแผนที่เมืองใหญ่' : 'Open Full Town Map'}
+              className="w-8 h-8 rounded-full glass-hud inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                pause
+              <span className="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">
+                map
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={cycleTimeOfDay}
+              aria-label={isTh ? 'สลับเวลากลางวันกลางคืน' : 'Cycle time of day'}
+              className="w-8 h-8 rounded-full glass-hud inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+            >
+              <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+                {worldState.effectiveDayPhase === 'night'
+                  ? 'dark_mode'
+                  : worldState.effectiveDayPhase === 'sunset'
+                  ? 'wb_twilight'
+                  : 'wb_sunny'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPauseOpen(true)}
+              aria-label={isTh ? 'เมนูเกม' : 'Game Menu'}
+              className="w-8 h-8 rounded-full glass-hud inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+            >
+              <span className="material-symbols-outlined text-[18px] text-on-surface" aria-hidden="true">
+                menu
               </span>
             </button>
           </div>
 
-          {/* Desktop Player Portrait, Level, EXP, Coins */}
-          <div className="hidden md:flex rounded-2xl bg-surface-container-low border-2 border-outline-variant shadow-lg p-3 items-center gap-3">
+          {/* Mobile Ultra-Slim Zone + Quest + Vocab Atlas Pill */}
+          <div className="flex md:hidden items-center justify-between gap-2 px-2.5 py-1 rounded-full glass-hud">
+            <button
+              type="button"
+              onClick={() => setFullMapOpen(true)}
+              className="inline-flex items-center gap-1 font-label text-[11px] text-primary truncate cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
+                location_on
+              </span>
+              {isTh ? worldState.zoneNameTh : worldState.zoneName}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenNpc(primaryQuest.npcId)}
+              className="font-headline text-[11px] text-tertiary truncate cursor-pointer"
+            >
+              {isTh
+                ? `บท ${primaryQuest.chapter}: ${primaryQuest.titleTh}`
+                : `Ch.${primaryQuest.chapter}: ${primaryQuest.titleEn}`}
+            </button>
+          </div>
+
+          {/* Desktop Player Portrait, Level, EXP, Coins (sleeker proportion) */}
+          <div className="hidden md:flex rounded-2xl glass-hud p-2.5 items-center gap-2.5">
             <button
               type="button"
               onClick={() => navigate('character-creator')}
@@ -193,208 +384,266 @@ export function LinguaTownHudScreen() {
               <SafeImage
                 src={activeProfile.avatarUrl}
                 alt={`รูปโปรไฟล์ ${activeProfile.nickname}`}
-                className="w-14 h-14 rounded-full object-cover border-2 border-sky-blue"
+                className="w-11 h-11 rounded-full object-cover border-2 border-sky-blue shadow-sm"
                 fallbackIcon="person"
               />
-              <span className="absolute -bottom-1 -right-1 px-2 py-0.5 rounded-full bg-primary text-on-primary font-accent text-label-sm border border-surface-container-low tabular-nums">
+              <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-primary text-on-primary font-accent text-[10px] border border-white tabular-nums">
                 Lv.{activeProfile.level}
               </span>
             </button>
 
-            <div className="flex-1 min-w-0 flex flex-col gap-1">
+            <div className="flex-1 min-w-0 flex flex-col gap-0.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-title text-title-md text-on-surface truncate">
+                <span className="font-title text-title-sm text-on-surface truncate">
                   {activeProfile.characterName}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-reward-container text-on-surface font-accent text-label-sm tabular-nums shrink-0">
-                  <span className="material-symbols-outlined text-title-md text-warning" aria-hidden="true">
+                <button
+                  type="button"
+                  onClick={() => setShopOpen(true)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-reward-container text-on-surface font-accent text-[11px] tabular-nums shrink-0 hover:brightness-95 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[15px] text-warning" aria-hidden="true">
                     monetization_on
                   </span>
                   <span>{activeProfile.coins}</span>
-                </span>
+                </button>
               </div>
-              <div className="w-full h-2.5 rounded-full bg-surface-container overflow-hidden border border-outline-variant">
+              <div className="w-full h-2 rounded-full bg-sky-container/80 overflow-hidden border border-white">
                 <div
-                  className="h-full rounded-full bg-secondary-mint transition-all duration-300"
+                  className="h-full rounded-full bg-gradient-to-r from-secondary-mint to-sky-blue transition-all duration-300"
                   style={{ width: `${Math.max(8, expPct)}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between">
-                <span className="font-accent text-label-sm text-primary tabular-nums">
-                  {activeProfile.exp} / {activeProfile.expToNext} EXP
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="font-accent text-[11px] text-primary tabular-nums">
+                  {activeProfile.exp}/{activeProfile.expToNext} EXP
                 </span>
-                <span className="font-label text-label-sm text-secondary">{copy.hudRelaxedNote}</span>
+                <span className="inline-flex items-center gap-1 font-label text-[11px] text-secondary tabular-nums">
+                  <span className="material-symbols-outlined text-[13px] text-warning" aria-hidden="true">
+                    local_fire_department
+                  </span>
+                  {activeProfile.streakDays}d · {activeProfile.discoveredProps.length}/{WORLD_PROPS.length}
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Personal Quest Tracker (Responsive) */}
+          {/* Desktop Compact Quest Tracker */}
           <aside
             aria-label="ภารกิจประจำตัว"
-            className="rounded-xl md:rounded-2xl bg-surface-container-low border md:border-2 border-story-purple/40 shadow-md md:shadow-lg px-3 py-2 md:p-3.5 flex md:flex-col items-center md:items-stretch justify-between gap-2"
+            className="hidden md:flex rounded-2xl glass-hud p-2.5 flex-col gap-1"
           >
             <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-container text-on-tertiary-container font-headline text-label-sm">
-                <span className="material-symbols-outlined text-title-md text-tertiary" aria-hidden="true">
-                  auto_stories
-                </span>
-                <span className="hidden md:inline">
-                  {isTh ? `ภารกิจประจำตัว • บทที่ ${primaryQuest.chapter}` : `Quest • Chapter ${primaryQuest.chapter}`}
-                </span>
+              <span className="font-headline text-[11px] text-tertiary truncate">
+                {isTh
+                  ? `ภารกิจบทที่ ${primaryQuest.chapter} · ${primaryQuest.cefrLevel}`
+                  : `Quest Ch.${primaryQuest.chapter} · ${primaryQuest.cefrLevel}`}
               </span>
-              <span className="hidden md:inline font-accent text-label-sm text-primary tabular-nums">
-                +{primaryQuest.rewardExp} EXP
+              <span className="font-accent text-[11px] text-primary tabular-nums shrink-0">
+                +{primaryQuest.rewardExp} EXP · +{primaryQuest.rewardCoins}c
               </span>
-              <div className="md:hidden min-w-0">
-                <span className="font-headline text-label-sm text-on-surface block truncate">
-                  {isTh ? primaryQuest.titleTh : primaryQuest.titleEn}
-                </span>
-                <span className="font-body text-label-sm text-on-surface-variant block truncate">
-                  {isTh ? primaryQuest.objectiveTh : primaryQuest.objectiveEn}
-                </span>
-              </div>
             </div>
-
-            <span className="md:hidden font-accent text-label-sm px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container shrink-0">
-              +{primaryQuest.rewardExp} EXP
-            </span>
-
-            <h2 className="hidden md:block font-title text-title-md text-on-surface">
+            <h2 className="font-title text-title-sm text-on-surface leading-tight">
               {isTh ? primaryQuest.titleTh : primaryQuest.titleEn}
             </h2>
-            <div className="hidden md:flex items-center gap-2 text-on-surface-variant">
-              <span className="material-symbols-outlined text-title-md text-secondary" aria-hidden="true">
+            <div className="flex items-center gap-1.5 text-on-surface-variant">
+              <span className="material-symbols-outlined text-[16px] text-secondary" aria-hidden="true">
                 radio_button_checked
               </span>
-              <span className="font-body text-body-md text-on-surface">
+              <span className="font-body text-[12px] text-on-surface line-clamp-1">
                 {isTh ? primaryQuest.objectiveTh : primaryQuest.objectiveEn}
               </span>
             </div>
           </aside>
         </div>
 
-        {/* Right HUD Stack (Desktop): Mini-Map + Menu Shortcuts */}
-        <div className="hidden md:flex items-start gap-gutter-sm pointer-events-auto">
-          {/* Stylized Lingua Town Mini-Map */}
-          <div className="w-56 rounded-2xl bg-surface-container-low border-2 border-outline-variant shadow-lg p-3 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-headline text-label-sm text-on-surface">
-                {copy.townMapTitle}
+        {/* Right HUD Stack (Desktop): Compact 7-Zone Mini-Map + Full Map Trigger + Sky/Weather */}
+        <div className="hidden md:flex items-start gap-2 pointer-events-auto hud-scale-box-right">
+          <div className="w-56 rounded-2xl glass-hud p-2.5 flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="font-headline text-[11px] text-on-surface truncate">
+                {isTh ? worldState.zoneNameTh : worldState.zoneName}
               </span>
-              <span className="font-label text-label-sm text-primary truncate">
-                {worldState.zoneName}
-              </span>
+              <button
+                type="button"
+                onClick={() => setFullMapOpen(true)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary text-on-primary font-label text-[10px] hover:brightness-110 shrink-0 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
+                  open_in_full
+                </span>
+                {isTh ? 'แผนที่ใหญ่' : 'Big Map'}
+              </button>
             </div>
-            <div className="relative h-24 rounded-xl bg-sky-container border border-outline-variant overflow-hidden p-2">
-              <button
-                type="button"
-                onClick={() => controlsApiRef.current?.teleportTo(-6.2, -4.0)}
-                className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-surface-container-low text-label-sm font-label text-on-surface shadow-sm hover:bg-primary-container cursor-pointer"
-              >
-                Academy !
-              </button>
-              <button
-                type="button"
-                onClick={() => controlsApiRef.current?.teleportTo(6.6, -3.5)}
-                className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-surface-container-low text-label-sm font-label text-on-surface shadow-sm hover:bg-primary-container cursor-pointer"
-              >
-                Café
-              </button>
-              <button
-                type="button"
-                onClick={() => controlsApiRef.current?.teleportTo(5.8, 5.2)}
-                className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-mint-container text-on-secondary-container text-label-sm font-label shadow-sm hover:brightness-95 cursor-pointer"
-              >
-                Park
-              </button>
+
+            {/* Interactive 7-Zone Mini-Map */}
+            <div className="relative h-24 rounded-xl bg-sky-container/90 border border-white overflow-hidden">
+              {TOWN_ZONES.map((z) => (
+                <button
+                  key={z.id}
+                  type="button"
+                  onClick={() => controlsApiRef.current?.teleportTo(z.spawnX, z.spawnZ)}
+                  title={`${z.name} (${z.levelLabel})`}
+                  style={{ left: `${z.minimapLeftPct}%`, top: `${z.minimapTopPct}%` }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 px-1 py-0.5 rounded bg-white/90 border border-outline-variant text-[9px] font-label text-on-surface shadow-sm hover:bg-primary-container whitespace-nowrap cursor-pointer"
+                >
+                  {z.name
+                    .replace('Lingua ', '')
+                    .replace('Welcome ', '')
+                    .replace('Word ', '')
+                    .replace('Cozy ', '')
+                    .replace('Sunny ', '')
+                    .replace('Fresh ', '')
+                    .replace('Care ', '')}
+                </button>
+              ))}
               {/* Live Player Position Dot */}
               <span
-                className="absolute w-3.5 h-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-4 ring-reward-yellow transition-all duration-150"
+                className="absolute w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-2 ring-reward-yellow transition-all duration-150 pointer-events-none"
                 style={{ left: `${mapLeftPct}%`, top: `${mapTopPct}%` }}
                 title="ตำแหน่งของคุณ"
               />
             </div>
+
+            {/* Day/Night & Weather Controls (compact secondary pills) */}
+            <div className="flex items-center justify-between gap-1 pt-1 border-t border-outline-variant/50">
+              <button
+                type="button"
+                onClick={cycleTimeOfDay}
+                className="flex-1 min-h-7 px-1.5 py-0.5 rounded-lg bg-white/75 hover:bg-primary-container font-label text-[11px] text-on-surface inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[15px] text-warning" aria-hidden="true">
+                  {worldState.effectiveDayPhase === 'night'
+                    ? 'dark_mode'
+                    : worldState.effectiveDayPhase === 'sunset'
+                    ? 'wb_twilight'
+                    : 'wb_sunny'}
+                </span>
+                <span>{timeLabel()}</span>
+              </button>
+              <button
+                type="button"
+                onClick={cycleWeather}
+                className="flex-1 min-h-7 px-1.5 py-0.5 rounded-lg bg-white/75 hover:bg-primary-container font-label text-[11px] text-on-surface inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[15px] text-sky-blue" aria-hidden="true">
+                  {activeProfile.worldAtmosphere.weather === 'rain'
+                    ? 'rainy'
+                    : activeProfile.worldAtmosphere.weather === 'fireflies'
+                    ? 'flare'
+                    : 'cloud_off'}
+                </span>
+                <span>{weatherLabel()}</span>
+              </button>
+            </div>
           </div>
 
-          {/* Global Controls: Profile, Pause */}
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             <button
               type="button"
               onClick={() => navigate('profiles')}
               aria-label="สลับโปรไฟล์"
-              className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-container-low text-on-surface border border-outline-variant shadow-md hover:bg-surface-container-high cursor-pointer"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full glass-hud text-on-surface hover:brightness-105 cursor-pointer"
             >
-              <span className="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">
+              <span className="material-symbols-outlined text-[19px] text-primary" aria-hidden="true">
                 group
               </span>
             </button>
             <button
               type="button"
-              onClick={() => navigate('welcome')}
-              aria-label="พักเกม (ESC)"
-              className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-container-low text-on-surface border border-outline-variant shadow-md hover:bg-surface-container-high cursor-pointer"
+              onClick={() => setPauseOpen(true)}
+              aria-label="เมนูเกม (ESC)"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full glass-hud text-on-surface hover:brightness-105 cursor-pointer"
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                pause
+              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                menu
               </span>
             </button>
+            {activeProfile.accessibility.deafFriendlyMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsMode('accessibility');
+                }}
+                title={isTh ? 'โหมดผู้พิการทางการได้ยินเปิดอยู่' : 'Deaf-Friendly Mode Active'}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-secondary text-on-secondary shadow-md hover:brightness-105 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  hearing_disabled
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Center Floating NPC Interaction Prompt + Live Movement Feedback */}
-      <section className="relative z-10 max-w-[1200px] w-full mx-auto flex flex-col items-center justify-center gap-3 md:gap-gutter-md my-auto pointer-events-none">
-        {/* Movement / Jump Status Badge */}
-        <div className="hidden md:inline-flex pointer-events-auto items-center gap-2 px-4 py-1.5 rounded-full bg-dark-navy/90 text-surface shadow-md">
+      {/* Center-Bottom Desktop Context Prompt (keeps 3D viewport clean & open) */}
+      <section className="hidden md:flex relative z-10 max-w-[1200px] w-full mx-auto flex-col items-center justify-end gap-2 mt-auto mb-3 pointer-events-none">
+        <div className="inline-flex pointer-events-auto items-center gap-2 px-4 py-1.5 rounded-full glass-hud-dark text-surface">
           <span className="material-symbols-outlined text-title-md text-reward-yellow" aria-hidden="true">
             directions_walk
           </span>
           <span className="font-label text-label-sm">{statusText}</span>
         </div>
 
-        {/* Floating NPC Interaction Prompt */}
-        <div className="pointer-events-auto flex flex-col items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-reward-yellow text-dark-navy font-accent text-label-sm shadow-md">
-            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-              priority_high
-            </span>
-            <span>
-              {promptQuest.npcName} ({isTh ? promptQuest.npcRoleTh : promptQuest.npcRoleEn})
-            </span>
-          </div>
-
+        {!worldState.nearestNpc && worldState.nearestProp ? (
           <button
             type="button"
-            onClick={() => handleOpenNpc(promptNpcId)}
-            className="inline-flex items-center gap-2.5 min-h-12 px-5 py-2.5 rounded-full bg-surface-container-low text-on-surface border-2 border-primary shadow-xl hover:bg-primary-container focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
+            onClick={() => handleInspectProp(worldState.nearestProp!)}
+            className="pointer-events-auto inline-flex items-center gap-2.5 min-h-12 px-5 py-2.5 rounded-full glass-hud text-on-surface border-2 border-secondary-mint shadow-xl hover:brightness-105 cursor-pointer"
           >
-            <span className="hidden md:inline px-2.5 py-0.5 rounded-md bg-primary text-on-primary font-accent text-label-lg">
+            <span className="px-2.5 py-0.5 rounded-md bg-secondary text-on-secondary font-accent text-label-lg">
               E
             </span>
-            <span className="md:hidden material-symbols-outlined text-title-lg text-primary" aria-hidden="true">
-              chat
+            <span className="material-symbols-outlined text-title-lg text-secondary" aria-hidden="true">
+              search
             </span>
             <span className="font-headline text-label-lg">
               {isTh
-                ? `พูดคุยกับ ${promptQuest.npcName} (เริ่มภารกิจ!)`
-                : `Talk to ${promptQuest.npcName} (Start Quest!)`}
+                ? `สำรวจคำศัพท์: ${worldState.nearestProp.wordEn} (${worldState.nearestProp.wordTh})`
+                : `Inspect: ${worldState.nearestProp.wordEn}`}
             </span>
           </button>
-        </div>
+        ) : (
+          <div className="pointer-events-auto flex flex-col items-center gap-1.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-reward-yellow text-dark-navy font-accent text-label-sm shadow-md">
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                priority_high
+              </span>
+              <span>
+                {promptQuest.npcName} · {isTh ? promptQuest.npcRoleTh : promptQuest.npcRoleEn}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleOpenNpc(promptNpcId)}
+              className="inline-flex items-center gap-2.5 min-h-12 px-5 py-2.5 rounded-full glass-hud text-on-surface border-2 border-primary shadow-xl hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
+            >
+              <span className="px-2.5 py-0.5 rounded-md bg-primary text-on-primary font-accent text-label-lg">
+                E
+              </span>
+              <span className="font-headline text-label-lg">
+                {isTh
+                  ? `พูดคุยกับ ${promptQuest.npcName} (${promptQuest.cefrLevel})`
+                  : `Talk to ${promptQuest.npcName} (${promptQuest.cefrLevel})`}
+              </span>
+            </button>
+          </div>
+        )}
       </section>
 
-      {/* Bottom HUD Row: Desktop Controls & Dock | Mobile Virtual Joystick & Action Buttons */}
-      <footer className="relative z-10 max-w-[1380px] w-full mx-auto">
-        {/* Desktop Footer */}
-        <div className="hidden md:flex flex-wrap items-end justify-between gap-gutter-md">
-          {/* Keyboard & Movement Simulation Strip */}
-          <div className="rounded-2xl bg-surface-container-low border border-outline-variant shadow-lg px-4 py-3 flex items-center gap-3">
+      {/* Bottom HUD Row */}
+      <footer className="relative z-10 max-w-[1380px] w-full mx-auto mt-auto md:mt-0">
+        {/* Desktop Footer (varied sizing: compact key pills & secondary icons, bold primary learning CTAs) */}
+        <div className="hidden md:flex flex-wrap items-end justify-between gap-2">
+          <div className="rounded-2xl glass-hud px-2.5 py-1.5 flex items-center gap-1.5">
             <button
               type="button"
               onClick={triggerBriefWalk}
-              className="inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-primary-container font-label text-label-sm text-on-surface cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-7 px-2 py-1 rounded-lg bg-white/80 hover:bg-primary-container font-label text-[11px] text-on-surface cursor-pointer"
             >
-              <span className="px-2 py-0.5 rounded bg-dark-navy text-surface font-accent">WASD</span>
+              <span className="px-1.5 py-0.5 rounded bg-dark-navy text-surface font-accent text-[10px]">WASD</span>
               <span>{isTh ? 'เดิน' : 'Walk'}</span>
             </button>
             <button
@@ -411,148 +660,321 @@ export function LinguaTownHudScreen() {
                     : null
                 );
               }}
-              className={`inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg font-label text-label-sm cursor-pointer ${
+              className={`inline-flex items-center gap-1 min-h-7 px-2 py-1 rounded-lg font-label text-[11px] cursor-pointer ${
                 sprinting
-                  ? 'bg-primary-container text-on-primary-container'
-                  : 'bg-surface-container hover:bg-primary-container text-on-surface'
+                  ? 'bg-primary text-on-primary'
+                  : 'bg-white/80 hover:bg-primary-container text-on-surface'
               }`}
             >
-              <span className="px-2 py-0.5 rounded bg-dark-navy text-surface font-accent">Shift</span>
+              <span className="px-1.5 py-0.5 rounded bg-dark-navy text-surface font-accent text-[10px]">Shift</span>
               <span>{isTh ? 'วิ่ง' : 'Run'}</span>
             </button>
             <button
               type="button"
               onClick={() => controlsApiRef.current?.triggerJump()}
-              className="inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-primary-container font-label text-label-sm text-on-surface cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-7 px-2 py-1 rounded-lg bg-white/80 hover:bg-primary-container font-label text-[11px] text-on-surface cursor-pointer"
             >
-              <span className="px-2 py-0.5 rounded bg-dark-navy text-surface font-accent">Space</span>
+              <span className="px-1.5 py-0.5 rounded bg-dark-navy text-surface font-accent text-[10px]">Space</span>
               <span>{isTh ? 'กระโดด' : 'Jump'}</span>
             </button>
             <button
               type="button"
-              onClick={() => handleOpenNpc(promptNpcId)}
-              className="inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container font-label text-label-sm cursor-pointer"
+              onClick={handleTriggerPrimaryContext}
+              className="inline-flex items-center gap-1 min-h-7 px-2 py-1 rounded-lg bg-primary-container text-on-primary-container font-label text-[11px] cursor-pointer"
             >
-              <span className="px-2 py-0.5 rounded bg-primary text-on-primary font-accent">E</span>
-              <span>{isTh ? 'คุยกับ NPC' : 'Talk'}</span>
+              <span className="px-1.5 py-0.5 rounded bg-primary text-on-primary font-accent text-[10px]">E</span>
+              <span>{isTh ? 'สำรวจ/คุย' : 'Interact'}</span>
             </button>
           </div>
 
-          {/* Quick Feature Dock: Wardrobe, Backpack, Learning Hub */}
-          <nav aria-label="เมนูลัดในเกม" className="flex items-center gap-gutter-sm">
+          <nav aria-label="เมนูลัดในเกม" className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => navigate('character-creator')}
-              className="inline-flex items-center gap-2 min-h-12 px-4 py-2.5 rounded-full bg-surface-container-low text-on-surface border-2 border-outline-variant shadow-md hover:bg-surface-container-high cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full glass-hud text-on-surface hover:brightness-105 whitespace-nowrap cursor-pointer"
             >
-              <span className="material-symbols-outlined text-title-lg text-tertiary" aria-hidden="true">
+              <span className="material-symbols-outlined text-[17px] text-tertiary" aria-hidden="true">
                 checkroom
               </span>
-              <span className="font-headline text-label-lg">{copy.wardrobe}</span>
+              <span className="font-label text-[12px]">{copy.wardrobe}</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setBackpackOpen(true)}
-              className="inline-flex items-center gap-2 min-h-12 px-4 py-2.5 rounded-full bg-surface-container-low text-on-surface border-2 border-outline-variant shadow-md hover:bg-surface-container-high cursor-pointer"
+              onClick={() => setShopOpen(true)}
+              className="inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full bg-reward-container text-on-surface border border-reward-yellow shadow-sm hover:brightness-95 whitespace-nowrap cursor-pointer"
             >
-              <span className="material-symbols-outlined text-title-lg text-warning" aria-hidden="true">
+              <span className="material-symbols-outlined text-[17px] text-warning" aria-hidden="true">
+                storefront
+              </span>
+              <span className="font-label text-[12px]">{copy.shop}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setBackpackTab('travel');
+                setBackpackOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full glass-hud text-on-surface hover:brightness-105 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[17px] text-warning" aria-hidden="true">
                 backpack
               </span>
-              <span className="font-headline text-label-lg">{copy.backpack}</span>
+              <span className="font-label text-[12px]">{copy.backpack}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setBackpackTab('flashcards');
+                setBackpackOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full glass-hud text-on-surface hover:brightness-105 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[17px] text-secondary" aria-hidden="true">
+                style
+              </span>
+              <span className="font-label text-[12px] tabular-nums">
+                {isTh ? `ทบทวน SRS (${dueSrsCount})` : `SRS (${dueSrsCount})`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setBackpackTab('atlas');
+                setBackpackOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-full bg-primary text-on-primary shadow-md hover:brightness-110 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                menu_book
+              </span>
+              <span className="font-headline text-label-sm">
+                {isTh ? 'คลังคำ 100+' : '100+ Words'}
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => handleOpenNpc(promptNpcId)}
-              className="inline-flex items-center gap-2 min-h-12 px-5 py-2.5 rounded-full bg-secondary text-on-secondary border-b-4 border-on-secondary-container/30 shadow-lg hover:brightness-110 cursor-pointer"
+              className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full bg-secondary text-on-secondary border-b-2 border-on-secondary-container/30 shadow-lg hover:brightness-110 whitespace-nowrap cursor-pointer"
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
                 school
               </span>
-              <span className="font-headline text-label-lg">{copy.learningHub}</span>
+              <span className="font-headline text-label-sm">{copy.learningHub}</span>
             </button>
           </nav>
         </div>
 
-        {/* Mobile Touch Controls: Virtual Joystick + Action Buttons */}
+        {/* Mobile One-Handed Touch Controls */}
         <div className="flex md:hidden items-end justify-between gap-2 pb-1">
-          {/* Interactive Virtual Joystick */}
-          <div
-            ref={joystickRef}
-            aria-label="จอยสติ๊กเดิน"
-            onPointerDown={(e) => {
-              draggingRef.current = true;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              updateJoystickFromPointer(e.clientX, e.clientY);
-            }}
-            onPointerMove={(e) => {
-              if (draggingRef.current) {
-                updateJoystickFromPointer(e.clientX, e.clientY);
-              }
-            }}
-            onPointerUp={releaseJoystick}
-            onPointerCancel={releaseJoystick}
-            className="w-28 h-28 rounded-full bg-surface-container-low/90 border-2 border-outline-variant shadow-lg flex items-center justify-center relative touch-none"
-          >
-            <span className="material-symbols-outlined text-title-md text-on-surface-variant absolute top-1.5 pointer-events-none" aria-hidden="true">
-              keyboard_arrow_up
-            </span>
-            <span className="material-symbols-outlined text-title-md text-on-surface-variant absolute bottom-1.5 pointer-events-none" aria-hidden="true">
-              keyboard_arrow_down
-            </span>
-            <span className="material-symbols-outlined text-title-md text-on-surface-variant absolute left-1.5 pointer-events-none" aria-hidden="true">
-              keyboard_arrow_left
-            </span>
-            <span className="material-symbols-outlined text-title-md text-on-surface-variant absolute right-1.5 pointer-events-none" aria-hidden="true">
-              keyboard_arrow_right
-            </span>
+          {/* Left-Thumb Silky Analog Joystick with Outer-Ring Auto-Sprint */}
+          <div className="flex flex-col items-center gap-1">
             <div
-              className="w-12 h-12 rounded-full bg-primary text-on-primary shadow-md flex items-center justify-center pointer-events-none transition-transform duration-75"
-              style={{ transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)` }}
+              ref={joystickRef}
+              aria-label="จอยสติ๊กเดิน"
+              onPointerDown={(e) => {
+                if (joyPointerIdRef.current !== null) return;
+                joyPointerIdRef.current = e.pointerId;
+                draggingRef.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                updateJoystickFromPointer(e.clientX, e.clientY);
+              }}
+              onPointerMove={(e) => {
+                if (draggingRef.current && joyPointerIdRef.current === e.pointerId) {
+                  updateJoystickFromPointer(e.clientX, e.clientY);
+                }
+              }}
+              onPointerUp={(e) => {
+                if (joyPointerIdRef.current === e.pointerId) releaseJoystick();
+              }}
+              onPointerCancel={(e) => {
+                if (joyPointerIdRef.current === e.pointerId) releaseJoystick();
+              }}
+              className={`w-28 h-28 rounded-full glass-hud flex items-center justify-center relative touch-none transition-shadow ${
+                autoSprinting ? 'ring-4 ring-reward-yellow/80' : ''
+              }`}
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                open_with
-              </span>
+              {/* Outer Auto-Sprint Guide Ring */}
+              <div
+                className={`absolute inset-2.5 rounded-full border border-dashed pointer-events-none ${
+                  autoSprinting ? 'border-warning' : 'border-sky-blue/40'
+                }`}
+              />
+              <div
+                className={`w-12 h-12 rounded-full text-on-primary shadow-lg flex items-center justify-center pointer-events-none transition-transform duration-75 ${
+                  autoSprinting || sprinting
+                    ? 'bg-gradient-to-br from-reward-yellow to-accent-coral text-dark-navy scale-105'
+                    : 'bg-gradient-to-br from-sky-blue to-primary'
+                }`}
+                style={{ transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)` }}
+              >
+                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                  {autoSprinting || sprinting ? 'directions_run' : 'open_with'}
+                </span>
+              </div>
             </div>
+            <span className="font-label text-[10px] px-2 py-0.5 rounded-full glass-hud-dark text-surface">
+              {autoSprinting || sprinting
+                ? isTh
+                  ? 'กำลังวิ่ง!'
+                  : 'Sprinting!'
+                : isTh
+                ? 'ดันสุดขอบเพื่อวิ่ง'
+                : 'Push edge to run'}
+            </span>
           </div>
 
-          {/* Quick Dock + Run / Jump Buttons */}
+          {/* Right-Thumb One-Handed Action Cluster + Collapsible Quick Tools */}
           <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => navigate('character-creator')}
-                aria-label="ตู้เสื้อผ้า"
-                className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant shadow-md inline-flex items-center justify-center cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-title-lg text-tertiary" aria-hidden="true">
-                  checkroom
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setBackpackOpen(true)}
-                aria-label="กระเป๋า"
-                className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant shadow-md inline-flex items-center justify-center cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-title-lg text-warning" aria-hidden="true">
-                  backpack
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenNpc(promptNpcId)}
-                className="min-h-11 px-4 rounded-full bg-secondary text-on-secondary shadow-md inline-flex items-center gap-1.5 font-headline text-label-sm cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  school
-                </span>
-                <span>{isTh ? 'เรียน' : 'Learn'}</span>
-              </button>
-            </div>
+            {/* Collapsible Quick Drawer (keeps viewport airy + 100+ Vocab + Big Map) */}
+            {mobileToolsOpen && (
+              <div className="flex items-center gap-1 p-1.5 rounded-full glass-hud">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    setFullMapOpen(true);
+                  }}
+                  aria-label={isTh ? 'แผนที่เมืองใหญ่' : 'Big Map'}
+                  className="w-9 h-9 rounded-full bg-secondary/15 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">
+                    map
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    setBackpackTab('atlas');
+                    setBackpackOpen(true);
+                  }}
+                  aria-label={isTh ? 'คลังคำศัพท์ 100+ คำ' : '100+ Word Atlas'}
+                  className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+                    menu_book
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={cycleWeather}
+                  aria-label={isTh ? 'เปลี่ยนสภาพอากาศ' : 'Weather'}
+                  className="w-9 h-9 rounded-full bg-white/85 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-sky-blue" aria-hidden="true">
+                    {activeProfile.worldAtmosphere.weather === 'rain'
+                      ? 'rainy'
+                      : activeProfile.worldAtmosphere.weather === 'fireflies'
+                      ? 'flare'
+                      : 'cloud_off'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    navigate('character-creator');
+                  }}
+                  aria-label={isTh ? 'แต่งตัวละคร' : 'Wardrobe'}
+                  className="w-9 h-9 rounded-full bg-white/85 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-tertiary" aria-hidden="true">
+                    checkroom
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    setShopOpen(true);
+                  }}
+                  aria-label={isTh ? 'ร้านค้าเหรียญ' : 'Coin Shop'}
+                  className="w-9 h-9 rounded-full bg-reward-container flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-warning" aria-hidden="true">
+                    storefront
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    setBackpackTab('flashcards');
+                    setBackpackOpen(true);
+                  }}
+                  aria-label={isTh ? 'ทบทวนคำศัพท์ SRS' : 'SRS Review Deck'}
+                  className="w-9 h-9 rounded-full bg-secondary/15 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">
+                    style
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    setBackpackTab('travel');
+                    setBackpackOpen(true);
+                  }}
+                  aria-label={isTh ? 'กระเป๋าและวาร์ป' : 'Backpack & Warp'}
+                  className="w-9 h-9 rounded-full bg-white/85 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-warning" aria-hidden="true">
+                    backpack
+                  </span>
+                </button>
+              </div>
+            )}
 
-            <div className="flex items-center gap-2">
+            {/* Contextual Primary Action Button (Talk / Inspect) */}
+            <button
+              type="button"
+              onClick={handleTriggerPrimaryContext}
+              className={`min-h-11 px-4 py-2 rounded-full shadow-xl inline-flex items-center gap-2 font-headline text-label-sm cursor-pointer active:scale-95 transition-transform ${
+                worldState.nearestProp && !worldState.nearestNpc
+                  ? 'bg-secondary text-on-secondary'
+                  : 'glass-hud text-on-surface border-2 border-primary'
+              }`}
+            >
+              <span
+                className={`material-symbols-outlined text-title-md ${
+                  worldState.nearestProp && !worldState.nearestNpc ? '' : 'text-primary'
+                }`}
+                aria-hidden="true"
+              >
+                {worldState.nearestProp && !worldState.nearestNpc ? 'search' : 'chat'}
+              </span>
+              <span className="max-w-[165px] truncate">
+                {worldState.nearestProp && !worldState.nearestNpc
+                  ? isTh
+                    ? `สำรวจ ${worldState.nearestProp.wordEn}`
+                    : `Inspect ${worldState.nearestProp.wordEn}`
+                  : isTh
+                  ? `คุย ${promptQuest.npcName}`
+                  : `Talk ${promptQuest.npcName}`}
+              </span>
+            </button>
+
+            {/* Bottom Thumb Cluster: Quick Drawer Toggle + Sprint Lock + Jump */}
+            <div className="flex items-end gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileToolsOpen((o) => !o)}
+                aria-label={isTh ? 'เครื่องมือและแผนที่' : 'Tools & Map'}
+                className={`w-12 h-12 rounded-full glass-hud flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${
+                  mobileToolsOpen ? 'ring-2 ring-primary text-primary' : 'text-on-surface'
+                }`}
+              >
+                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                  {mobileToolsOpen ? 'close' : 'apps'}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -560,42 +982,307 @@ export function LinguaTownHudScreen() {
                   setSprinting(next);
                   controlsApiRef.current?.setSprint(next);
                 }}
-                className={`w-14 h-14 rounded-full border-2 shadow-lg flex flex-col items-center justify-center cursor-pointer ${
+                aria-label={isTh ? 'ล็อกวิ่งเร็ว' : 'Toggle Sprint'}
+                className={`w-12 h-12 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${
                   sprinting
-                    ? 'bg-primary-container border-primary text-primary'
-                    : 'bg-surface-container-low text-on-surface border-outline-variant'
+                    ? 'bg-primary text-on-primary shadow-lg'
+                    : 'glass-hud text-on-surface'
                 }`}
               >
-                <span className="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">
+                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                   directions_run
                 </span>
-                <span className="font-label text-label-sm">{isTh ? 'วิ่ง' : 'Run'}</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => controlsApiRef.current?.triggerJump()}
-                className="w-16 h-16 rounded-full bg-primary text-on-primary border-b-4 border-on-primary-container/30 shadow-xl flex flex-col items-center justify-center cursor-pointer"
+                className="w-16 h-16 rounded-full bg-gradient-to-b from-sky-blue to-primary text-on-primary border-b-4 border-on-primary-container/30 shadow-xl flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform"
               >
                 <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                   arrow_upward
                 </span>
-                <span className="font-headline text-label-sm">{isTh ? 'กระโดด' : 'Jump'}</span>
+                <span className="font-headline text-[11px]">{isTh ? 'กระโดด' : 'Jump'}</span>
               </button>
             </div>
           </div>
         </div>
       </footer>
 
-      {/* Interactive Quest / English Lesson Modal */}
+      {/* Glass Pause / Account Switcher Overlay */}
+      {pauseOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-dark-navy/45 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pause-menu-title"
+        >
+          <div className="w-full max-w-sm rounded-3xl glass-panel shadow-2xl p-6 flex flex-col gap-3">
+            <div className="flex items-center justify-between border-b border-outline-variant/60 pb-3">
+              <div>
+                <h2 id="pause-menu-title" className="font-title text-title-lg text-on-surface">
+                  {isTh ? 'เมนูเมือง Lingua Town' : 'Lingua Town Menu'}
+                </h2>
+                <p className="font-label text-label-sm text-on-surface-variant">
+                  {activeProfile.nickname} · Lv.{activeProfile.level}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPauseOpen(false)}
+                aria-label={isTh ? 'ปิดเมนู' : 'Close menu'}
+                className="w-10 h-10 rounded-full bg-white/80 hover:bg-white flex items-center justify-center cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPauseOpen(false)}
+              className="w-full min-h-11 px-5 rounded-full bg-primary text-on-primary font-headline text-label-lg flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                play_arrow
+              </span>
+              {isTh ? 'สำรวจเมืองต่อ' : 'Resume Town'}
+            </button>
+
+            {/* Quick UI Scale Switcher (Small / Medium / Large) & Deaf-Friendly Mode */}
+            <div className="rounded-2xl glass-card-soft p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-headline text-label-sm text-on-surface">
+                  {isTh ? 'ขนาด UX / UI หน้าจอ' : 'HUD & UI Size'}
+                </span>
+                <div className="inline-flex rounded-full bg-white/80 p-0.5 border border-outline-variant/60">
+                  {([
+                    { id: 'compact', labelTh: 'เล็ก', labelEn: 'S' },
+                    { id: 'normal', labelTh: 'กลาง', labelEn: 'M' },
+                    { id: 'large', labelTh: 'ใหญ่', labelEn: 'L' },
+                  ] as { id: UiScaleId; labelTh: string; labelEn: string }[]).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateUiScale(opt.id)}
+                      className={`px-2.5 py-0.5 rounded-full font-label text-[11px] cursor-pointer ${
+                        activeProfile.uiScale === opt.id
+                          ? 'bg-primary text-on-primary'
+                          : 'text-on-surface-variant'
+                      }`}
+                    >
+                      {isTh ? opt.labelTh : opt.labelEn}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-outline-variant/40">
+                <span className="font-headline text-label-sm text-on-surface">
+                  {isTh ? 'กราฟิก 3D' : '3D Quality'}
+                  <span className="ml-1.5 font-accent text-[10px] text-primary tabular-nums">
+                    ({worldState.currentFps} FPS · {worldState.activeQualityTier.toUpperCase()})
+                  </span>
+                </span>
+                <div className="inline-flex rounded-full bg-white/80 p-0.5 border border-outline-variant/60">
+                  {([
+                    { id: 'auto', labelTh: 'Auto', labelEn: 'Auto' },
+                    { id: 'high', labelTh: 'สูง', labelEn: 'High' },
+                    { id: 'medium', labelTh: 'กลาง', labelEn: 'Med' },
+                    { id: 'low', labelTh: 'ต่ำ', labelEn: 'Low' },
+                  ] as { id: GraphicsQualityId; labelTh: string; labelEn: string }[]).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateGraphicsQuality(opt.id)}
+                      className={`px-2 py-0.5 rounded-full font-label text-[11px] cursor-pointer ${
+                        activeProfile.graphicsQuality === opt.id
+                          ? 'bg-secondary text-on-secondary'
+                          : 'text-on-surface-variant'
+                      }`}
+                    >
+                      {isTh ? opt.labelTh : opt.labelEn}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateActiveAccessibility({
+                    ...activeProfile.accessibility,
+                    deafFriendlyMode: !activeProfile.accessibility.deafFriendlyMode,
+                  })
+                }
+                className={`w-full min-h-9 px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 text-left cursor-pointer ${
+                  activeProfile.accessibility.deafFriendlyMode
+                    ? 'bg-secondary-container text-on-secondary-container border border-secondary/40'
+                    : 'bg-white/75 text-on-surface'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 font-label text-[12px]">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    hearing_disabled
+                  </span>
+                  {isTh ? 'โหมดผู้พิการทางการได้ยิน (Deaf-Friendly)' : 'Deaf-Friendly Visual Mode'}
+                </span>
+                <span className="font-accent text-[11px]">
+                  {activeProfile.accessibility.deafFriendlyMode
+                    ? isTh
+                      ? 'เปิด'
+                      : 'ON'
+                    : isTh
+                    ? 'ปิด'
+                    : 'OFF'}
+                </span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPauseOpen(false);
+                  setFullMapOpen(true);
+                }}
+                className="min-h-10 px-3 rounded-2xl glass-card-soft font-headline text-label-sm text-secondary flex items-center justify-center gap-1.5 hover:brightness-105 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  map
+                </span>
+                {isTh ? 'แผนที่เมืองใหญ่' : 'Full Map'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPauseOpen(false);
+                  setBackpackTab('atlas');
+                  setBackpackOpen(true);
+                }}
+                className="min-h-10 px-3 rounded-2xl glass-card-soft font-headline text-label-sm text-primary flex items-center justify-center gap-1.5 hover:brightness-105 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  menu_book
+                </span>
+                {isTh ? 'คลังคำ 100+' : '100+ Words'}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setPauseOpen(false);
+                navigate('character-creator');
+              }}
+              className="w-full min-h-10 px-4 rounded-2xl glass-card-soft font-headline text-label-sm text-on-surface flex items-center gap-3 hover:brightness-105 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-title-md text-tertiary" aria-hidden="true">
+                face_retouching_natural
+              </span>
+              {isTh ? 'แต่งหน้า & ชุด 3 มิติ' : '3D Face & Outfit Studio'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setPauseOpen(false);
+                setEditingProfileId(null);
+                navigate('create-profile');
+              }}
+              className="w-full min-h-10 px-4 rounded-2xl glass-card-soft font-headline text-label-sm text-on-surface flex items-center gap-3 hover:brightness-105 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-title-md text-secondary" aria-hidden="true">
+                person_add
+              </span>
+              {isTh ? 'สร้างบัญชีผู้เล่นใหม่' : 'Create New Account'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setPauseOpen(false);
+                navigate('profiles');
+              }}
+              className="w-full min-h-10 px-4 rounded-2xl glass-card-soft font-headline text-label-sm text-on-surface flex items-center gap-3 hover:brightness-105 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
+                group
+              </span>
+              {isTh ? 'สลับบัญชีที่บันทึกไว้' : 'Switch Saved Account'}
+            </button>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setPauseOpen(false);
+                  setSettingsMode('settings');
+                }}
+                className="min-h-10 px-3 rounded-xl glass-card-soft font-label text-label-sm text-on-surface flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  settings
+                </span>
+                {isTh ? 'ตั้งค่าเกม' : 'Settings'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPauseOpen(false);
+                  controlsApiRef.current?.resetCameraYaw?.();
+                  showToast(isTh ? 'รีเซ็ตมุมกล้องแล้ว' : 'Camera reset');
+                }}
+                className="min-h-10 px-3 rounded-xl glass-card-soft font-label text-label-sm text-on-surface flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
+                  center_focus_strong
+                </span>
+                {isTh ? 'รีเซ็ตมุมกล้อง' : 'Reset Cam'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Mode English Quest Modal */}
       <QuestModal
         key={activeQuest?.id || 'closed'}
         quest={activeQuest}
+        onSelectQuest={(nextQ) => setActiveQuest(nextQ)}
         onClose={() => setActiveQuest(null)}
       />
 
-      {/* Explorer Backpack & Fast Travel Modal */}
+      {/* Interactive 3D Prop Vocabulary Discovery Card */}
+      <PropInspectCard
+        prop={inspectedProp?.prop || null}
+        wasNewDiscovery={Boolean(inspectedProp?.wasNew)}
+        onClose={() => setInspectedProp(null)}
+      />
+
+      {/* Coin Shop (Lingua Boutique) */}
+      <ShopModal isOpen={shopOpen} onClose={() => setShopOpen(false)} />
+
+      {/* Large Interactive 7-Zone Lingua Town Map */}
+      <FullMapModal
+        isOpen={fullMapOpen}
+        playerX={worldState.x}
+        playerZ={worldState.z}
+        onClose={() => setFullMapOpen(false)}
+        onFastTravel={(x, z, label) => {
+          controlsApiRef.current?.teleportTo(x, z);
+          setCustomStatusMsg(
+            isTh ? `เดินทางมาถึง ${label} แล้ว!` : `Arrived at ${label}!`
+          );
+          window.setTimeout(() => setCustomStatusMsg(null), 2200);
+        }}
+      />
+
+      {/* Explorer Backpack, 100+ Word Atlas, 7-Zone Fast Travel & Flashcards */}
       <BackpackModal
         isOpen={backpackOpen}
+        initialTab={backpackTab}
         onClose={() => setBackpackOpen(false)}
         onFastTravel={(x, z, label) => {
           controlsApiRef.current?.teleportTo(x, z);
@@ -604,6 +1291,13 @@ export function LinguaTownHudScreen() {
           );
           window.setTimeout(() => setCustomStatusMsg(null), 2200);
         }}
+      />
+
+      {/* Game & Accessibility Settings Modal */}
+      <AccessibilityModal
+        isOpen={settingsMode !== null}
+        mode={settingsMode || 'settings'}
+        onClose={() => setSettingsMode(null)}
       />
     </main>
   );

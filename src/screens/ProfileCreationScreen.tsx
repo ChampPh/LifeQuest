@@ -1,9 +1,21 @@
 import React, { useState } from 'react';
+import { CharacterStudioCanvas } from '../components/CharacterStudioCanvas';
 import { useGame } from '../context/GameContext';
+import {
+  DEFAULT_APPEARANCE,
+  EYE_OPTIONS,
+  GENDER_IDENTITY_OPTIONS,
+  MOUTH_OPTIONS,
+  PRONOUN_OPTIONS,
+  SKIN_TONE_SWATCHES,
+} from '../data/assets';
 import { UI_COPY } from '../data/translations';
 import type {
   AccessibilitySettings,
+  CharacterAppearance,
+  GenderIdentityId,
   LearningGoal,
+  PronounId,
   StartingLevel,
   UiLanguage,
 } from '../types/game';
@@ -68,11 +80,13 @@ const LEVELS: {
 export function ProfileCreationScreen() {
   const {
     profiles,
+    activeProfile,
     editingProfileId,
     setEditingProfileId,
     createOrUpdateProfile,
     navigate,
     uiLanguage,
+    setUiLanguage,
     showToast,
   } = useGame();
 
@@ -80,10 +94,22 @@ export function ProfileCreationScreen() {
     ? profiles.find((p) => p.id === editingProfileId)
     : undefined;
 
-  const [nickname, setNickname] = useState(existing?.nickname ?? 'น้ำใส');
-  const [characterName, setCharacterName] = useState(existing?.characterName ?? 'NamsaiSky');
+  const [nickname, setNickname] = useState(existing?.nickname ?? '');
+  const [characterName, setCharacterName] = useState(existing?.characterName ?? '');
+  const [genderIdentity, setGenderIdentity] = useState<GenderIdentityId>(
+    existing?.genderIdentity ?? 'female'
+  );
+  const [pronouns, setPronouns] = useState<PronounId>(existing?.pronouns ?? 'she');
+  const [draftAppearance, setDraftAppearance] = useState<CharacterAppearance>(
+    existing?.appearance ?? { ...DEFAULT_APPEARANCE }
+  );
+  const [focusTarget, setFocusTarget] = useState<'full' | 'face'>('full');
+  const [angleDeg, setAngleDeg] = useState(0);
+
   const [goal, setGoal] = useState<LearningGoal>(existing?.goal ?? 'vocabulary');
-  const [startingLevel, setStartingLevel] = useState<StartingLevel>(existing?.startingLevel ?? 'Pre-A1');
+  const [startingLevel, setStartingLevel] = useState<StartingLevel>(
+    existing?.startingLevel ?? 'Pre-A1'
+  );
   const [preferredLanguage, setPreferredLanguage] = useState<UiLanguage>(
     existing?.preferredLanguage ?? uiLanguage
   );
@@ -93,18 +119,38 @@ export function ProfileCreationScreen() {
       largeText: false,
       reducedMotion: false,
       soundEnabled: true,
+      deafFriendlyMode: false,
     }
   );
 
   const copy = UI_COPY[preferredLanguage];
   const isTh = preferredLanguage === 'th';
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSelectGender = (opt: (typeof GENDER_IDENTITY_OPTIONS)[number]) => {
+    setGenderIdentity(opt.id);
+    setPronouns(opt.defaultPronoun);
+    setDraftAppearance((prev) => ({
+      ...prev,
+      ...opt.presetPatch,
+      genderIdentity: opt.id,
+      pronouns: opt.defaultPronoun,
+    }));
+  };
+
+  const handleSaveAndGo = (targetScreen: 'character-creator' | 'game-hud') => {
+    const cleanNick = nickname.trim() || (isTh ? 'นักผจญภัย' : 'Explorer');
+    const cleanChar = characterName.trim() || 'LinguaHero';
     const saved = createOrUpdateProfile({
       id: existing?.id,
-      nickname,
-      characterName,
+      nickname: cleanNick,
+      characterName: cleanChar,
+      genderIdentity,
+      pronouns,
+      appearance: {
+        ...draftAppearance,
+        genderIdentity,
+        pronouns,
+      },
       goal,
       startingLevel,
       preferredLanguage,
@@ -113,113 +159,434 @@ export function ProfileCreationScreen() {
     setEditingProfileId(null);
     showToast(
       isTh
-        ? `บันทึกโปรไฟล์ "${saved.nickname}" เรียบร้อยแล้ว`
-        : `Saved profile "${saved.nickname}"`
+        ? `สร้างบัญชี "${saved.nickname}" เรียบร้อยแล้ว!`
+        : `Account "${saved.nickname}" is ready!`
     );
-    navigate('character-creator');
+    navigate(targetScreen);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleSaveAndGo('character-creator');
   };
 
   return (
-    <main className="min-h-screen w-full max-w-[1280px] mx-auto p-gutter-md md:p-gutter-xl flex flex-col gap-gutter-md md:gap-gutter-lg pb-12">
-      {/* Header with Back Navigation & Step Progress */}
-      <header className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div className="flex items-center gap-3 md:gap-gutter-md">
-          <button
-            type="button"
-            onClick={() => {
-              setEditingProfileId(null);
-              navigate('profiles');
-            }}
-            aria-label="ย้อนกลับ"
-            className="inline-flex items-center justify-center gap-2 w-12 h-12 md:w-auto md:min-h-[48px] md:px-5 md:py-2.5 rounded-full bg-surface-container-low text-on-surface border border-outline-variant md:border-2 shadow-sm hover:bg-surface-container-high cursor-pointer shrink-0"
-          >
-            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-              arrow_back
-            </span>
-            <span className="hidden md:inline font-headline text-label-lg">
-              {isTh ? 'ย้อนกลับ' : 'Back'}
-            </span>
-          </button>
-          <div>
-            <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface">
-              {existing ? copy.editProfileTitle : copy.createProfileTitle}
+    <main className="studio-mesh-bg h-[100dvh] w-full flex flex-col overflow-hidden">
+      {/* Compact Glass Top Bar */}
+      <header className="shrink-0 w-full max-w-[1440px] mx-auto px-3 md:px-gutter-xl pt-2.5 pb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {existing ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProfileId(null);
+                navigate('profiles');
+              }}
+              aria-label={isTh ? 'ย้อนกลับ' : 'Back'}
+              className="w-10 h-10 md:w-11 md:h-11 rounded-full glass-panel flex items-center justify-center text-on-surface hover:brightness-95 cursor-pointer shrink-0"
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                arrow_back
+              </span>
+            </button>
+          ) : (
+            <div className="w-10 h-10 rounded-2xl bg-primary text-on-primary shadow-md flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                explore
+              </span>
+            </div>
+          )}
+          <div className="min-w-0">
+            <h1 className="font-headline text-title-md md:text-headline-md text-on-surface truncate">
+              {existing
+                ? copy.editProfileTitle
+                : isTh
+                ? 'สร้างบัญชีและออกแบบตัวละคร'
+                : 'Create Account & Hero'}
             </h1>
-            <p className="font-body text-label-sm md:text-body-md text-on-surface-variant">
-              {copy.createProfileStep}
+            <p className="hidden sm:block font-body text-label-sm text-on-surface-variant truncate">
+              {isTh
+                ? 'เลือกเพศ ชาย / หญิง / LGBTQ+ และดูตัวอย่าง 3 มิติสดๆ ไปพร้อมกัน'
+                : 'Customize your account, Male / Female / LGBTQ+ identity, and live 3D look'}
             </p>
           </div>
         </div>
 
-        <div className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-mint-container text-on-secondary-container">
-          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-            shield
-          </span>
-          <span className="font-label text-label-sm">{copy.privacyBadge}</span>
+        <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
+          {/* Language Switch */}
+          <div
+            className="inline-flex items-center p-0.5 rounded-full glass-panel"
+            role="group"
+            aria-label="เลือกภาษา"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setPreferredLanguage('th');
+                setUiLanguage('th');
+              }}
+              className={`min-h-[34px] px-2.5 md:px-3 rounded-full font-headline text-label-sm cursor-pointer whitespace-nowrap ${
+                preferredLanguage === 'th' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface'
+              }`}
+            >
+              ไทย
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPreferredLanguage('en');
+                setUiLanguage('en');
+              }}
+              className={`min-h-[34px] px-2.5 md:px-3 rounded-full font-accent text-label-sm cursor-pointer whitespace-nowrap ${
+                preferredLanguage === 'en' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
+          {!existing && (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate('profiles')}
+                className="min-h-[40px] px-3 md:px-4 rounded-full glass-panel font-headline text-label-sm text-on-surface inline-flex items-center gap-1.5 hover:bg-surface-container-low cursor-pointer whitespace-nowrap"
+              >
+                <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
+                  group
+                </span>
+                <span className="hidden sm:inline">
+                  {isTh ? `บัญชีที่บันทึก (${profiles.length})` : `Saved (${profiles.length})`}
+                </span>
+                <span className="sm:hidden tabular-nums">{profiles.length}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('game-hud')}
+                className="hidden md:inline-flex min-h-[40px] px-4 rounded-full bg-secondary text-on-secondary shadow-md font-headline text-label-sm items-center gap-1.5 hover:brightness-110 cursor-pointer whitespace-nowrap"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  play_arrow
+                </span>
+                <span>{isTh ? `เข้าเล่นต่อ (${activeProfile.nickname})` : `Continue (${activeProfile.nickname})`}</span>
+              </button>
+            </>
+          )}
         </div>
       </header>
 
-      {/* Two-Column Onboarding Form */}
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md lg:gap-gutter-lg items-start">
-        {/* Left Column: Identity, Goal, Starting Level */}
-        <div className="lg:col-span-7 flex flex-col gap-gutter-md lg:gap-gutter-lg">
-          {/* Names Card */}
-          <section className="rounded-xl md:rounded-2xl bg-surface-container-low border border-outline-variant shadow-sm md:shadow-md p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-md">
-            <h2 className="hidden md:block font-title text-title-lg text-on-surface">
-              {copy.playerInfoTitle}
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-gutter-md">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-headline text-label-lg text-on-surface">
+      {/* Main Split Workspace: Pinned Live 3D Stage + Scrollable Account & Quick Face Form */}
+      <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-3 md:px-gutter-xl pb-2 md:pb-gutter-lg flex flex-col lg:grid lg:grid-cols-12 gap-2.5 md:gap-gutter-lg">
+        {/* Pinned Live 3D Preview Stage (Top on Mobile, Left on Desktop) */}
+        <section
+          aria-label="ตัวอย่างตัวละคร 3 มิติแบบเรียลไทม์"
+          className="shrink-0 h-[33dvh] min-h-[210px] lg:h-full lg:col-span-5 rounded-3xl glass-panel p-2.5 md:p-gutter-md flex flex-col justify-between relative overflow-hidden"
+        >
+          <div className="flex items-center justify-between gap-2 z-10">
+            <div className="inline-flex items-center gap-1 p-1 rounded-full glass-card-soft">
+              <button
+                type="button"
+                onClick={() => setFocusTarget('full')}
+                className={`min-h-[34px] px-3 rounded-full font-headline text-label-sm cursor-pointer whitespace-nowrap ${
+                  focusTarget === 'full' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface'
+                }`}
+              >
+                {isTh ? 'เต็มตัว' : 'Full Body'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFocusTarget('face')}
+                className={`min-h-[34px] px-3 rounded-full font-headline text-label-sm cursor-pointer whitespace-nowrap ${
+                  focusTarget === 'face' ? 'bg-tertiary text-on-tertiary shadow-sm' : 'text-on-surface'
+                }`}
+              >
+                {isTh ? 'ซูมใบหน้า' : 'Face Zoom'}
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setAngleDeg((a) => a - 45)}
+                aria-label={isTh ? 'หมุนซ้าย' : 'Rotate left'}
+                className="w-9 h-9 rounded-full glass-card-soft flex items-center justify-center text-primary hover:bg-surface-container-low cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  rotate_left
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAngleDeg((a) => a + 45)}
+                aria-label={isTh ? 'หมุนขวา' : 'Rotate right'}
+                className="w-9 h-9 rounded-full glass-card-soft flex items-center justify-center text-primary hover:bg-surface-container-low cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  rotate_right
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 flex items-center justify-center">
+            <CharacterStudioCanvas
+              appearance={draftAppearance}
+              turntableAngleDeg={angleDeg}
+              zoomPercent={105}
+              focusTarget={focusTarget}
+              reducedMotion={accessibility.reducedMotion}
+              className="h-full min-h-[150px]"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-label-sm text-on-surface-variant z-10 px-1">
+            <span className="font-title text-on-surface truncate">
+              {characterName.trim() || 'LinguaHero'} · {pronouns.toUpperCase()}
+            </span>
+            <span className="font-label text-label-sm text-primary shrink-0">
+              {isTh ? 'ลากเพื่อหมุน 360°' : 'Drag to orbit 360°'}
+            </span>
+          </div>
+        </section>
+
+        {/* Scrollable Glass Account & Quick Face Customization Form */}
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 min-h-0 lg:col-span-7 overflow-y-auto pr-0.5 flex flex-col gap-3 md:gap-gutter-md pb-4"
+        >
+          {/* 1. Account Names */}
+          <section className="rounded-3xl glass-panel p-3.5 md:p-gutter-lg flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-title text-title-md md:text-title-lg text-on-surface">
+                {copy.playerInfoTitle}
+              </h2>
+              <span className="font-label text-label-sm text-secondary hidden sm:inline">
+                {copy.privacyBadge}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 md:gap-gutter-md">
+              <label className="flex flex-col gap-1">
+                <span className="font-headline text-label-sm md:text-label-lg text-on-surface">
                   {copy.nicknameLabel}
                 </span>
                 <input
                   type="text"
-                  required
                   maxLength={24}
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
-                  placeholder="เช่น น้ำใส, พี่ต้น"
-                  className="w-full min-h-12 px-4 py-2.5 rounded-md md:rounded-xl bg-surface-container border border-outline-variant md:border-2 text-body-lg text-on-surface focus:border-primary focus:ring-4 focus:ring-sky-blue/25 focus:outline-none"
+                  placeholder={isTh ? 'เช่น น้ำใส, ต้นกล้า, Alex' : 'e.g., Alex, Mint'}
+                  className="w-full min-h-11 px-3.5 py-2 rounded-2xl bg-surface-container-low/90 border border-outline-variant text-body-md md:text-body-lg text-on-surface focus:border-primary focus:ring-4 focus:ring-sky-blue/25 focus:outline-none"
                 />
               </label>
 
-              <label className="flex flex-col gap-1.5">
-                <span className="font-headline text-label-lg text-on-surface">
+              <label className="flex flex-col gap-1">
+                <span className="font-headline text-label-sm md:text-label-lg text-on-surface">
                   {copy.characterNameLabel}
                 </span>
-                <div className="relative flex items-center">
-                  <span
-                    aria-hidden="true"
-                    className="material-symbols-outlined absolute left-3.5 text-title-lg text-primary pointer-events-none"
-                  >
-                    badge
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    maxLength={24}
-                    value={characterName}
-                    onChange={(e) => setCharacterName(e.target.value)}
-                    placeholder="เช่น NamsaiSky"
-                    className="w-full min-h-12 pl-11 pr-4 py-2.5 rounded-md md:rounded-xl bg-surface-container border border-outline-variant md:border-2 text-body-lg text-on-surface focus:border-primary focus:ring-4 focus:ring-sky-blue/25 focus:outline-none"
-                  />
-                </div>
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={characterName}
+                  onChange={(e) => setCharacterName(e.target.value)}
+                  placeholder={isTh ? 'เช่น SkyExplorer' : 'e.g., SkyExplorer'}
+                  className="w-full min-h-11 px-3.5 py-2 rounded-2xl bg-surface-container-low/90 border border-outline-variant text-body-md md:text-body-lg text-on-surface focus:border-primary focus:ring-4 focus:ring-sky-blue/25 focus:outline-none"
+                />
               </label>
             </div>
           </section>
 
-          {/* Learning Goal Card */}
-          <section className="rounded-xl md:rounded-2xl bg-surface-container-low border border-outline-variant shadow-sm md:shadow-md p-gutter-md md:p-gutter-lg flex flex-col gap-3 md:gap-gutter-md">
+          {/* 2. Inclusive Gender Identity (Male / Female / LGBTQ+) & Pronouns */}
+          <section className="rounded-3xl glass-panel p-3.5 md:p-gutter-lg flex flex-col gap-3">
             <div>
               <h2 className="font-title text-title-md md:text-title-lg text-on-surface">
-                {copy.learningGoalTitle}
+                {isTh ? 'เลือกเพศและสไตล์ตัวละคร (Male / Female / LGBTQ+)' : 'Identity & Style (Male / Female / LGBTQ+)'}
               </h2>
-              <p className="hidden md:block font-body text-body-md text-on-surface-variant">
-                {copy.learningGoalSub}
+              <p className="font-body text-label-sm text-on-surface-variant">
+                {isTh
+                  ? 'กดเลือกแล้วดูตัวอย่างตัวละคร 3 มิติเปลี่ยนตามได้ทันที (ปรับแต่งรายละเอียดเพิ่มได้ทุกส่วน)'
+                  : 'Tap to preview live on your 3D character (fully customizable anytime)'}
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 md:gap-gutter-sm">
+            <div className="grid grid-cols-3 gap-2">
+              {GENDER_IDENTITY_OPTIONS.map((opt) => {
+                const selected = genderIdentity === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSelectGender(opt)}
+                    className={`min-h-[68px] p-2.5 md:p-3 rounded-2xl border-2 flex flex-col items-center justify-center text-center gap-1 transition-all cursor-pointer ${
+                      selected
+                        ? opt.id === 'lgbtq'
+                          ? 'border-tertiary bg-purple-container/80 shadow-sm'
+                          : 'border-primary bg-primary-container/80 shadow-sm'
+                        : 'border-outline-variant/80 bg-surface-container-low/80 hover:border-sky-blue'
+                    }`}
+                  >
+                    <span
+                      className={`material-symbols-outlined text-title-lg md:text-headline-md ${
+                        selected
+                          ? opt.id === 'lgbtq'
+                            ? 'text-tertiary'
+                            : 'text-primary'
+                          : 'text-on-surface-variant'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {opt.icon}
+                    </span>
+                    <span className="font-headline text-label-sm text-on-surface">
+                      {isTh ? opt.labelTh : opt.labelEn}
+                    </span>
+                    <span className="hidden sm:block font-body text-[11px] text-on-surface-variant">
+                      {isTh ? opt.subTh : opt.subEn}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Pronoun selector */}
+            <div className="flex items-center gap-1.5 flex-wrap pt-1">
+              <span className="font-label text-label-sm text-on-surface-variant mr-1">
+                {isTh ? 'สรรพนาม:' : 'Pronouns:'}
+              </span>
+              {PRONOUN_OPTIONS.map((p) => {
+                const active = pronouns === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setPronouns(p.id);
+                      setDraftAppearance((d) => ({ ...d, pronouns: p.id }));
+                    }}
+                    className={`min-h-[34px] px-3 py-1 rounded-full font-label text-label-sm border cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-dark-navy text-surface border-dark-navy'
+                        : 'bg-surface-container-low/80 text-on-surface border-outline-variant hover:border-primary'
+                    }`}
+                  >
+                    {isTh ? p.labelTh : p.labelEn}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3. Live Quick Face & Skin Preview (Auto-Zooms Face!) */}
+          <section className="rounded-3xl glass-panel p-3.5 md:p-gutter-lg flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-title text-title-md md:text-title-lg text-on-surface">
+                {isTh ? 'ลองปรับหน้าตาแบบด่วน (ดูตัวอย่างสดบนจอ 3 มิติ)' : 'Quick Face & Skin Live Preview'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => handleSaveAndGo('character-creator')}
+                className="font-headline text-label-sm text-tertiary hover:underline cursor-pointer whitespace-nowrap"
+              >
+                {isTh ? 'แต่งละเอียดทั้งหมด →' : 'Full Face Studio →'}
+              </button>
+            </div>
+
+            {/* Eyes quick picker */}
+            <div className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                {isTh ? 'ดวงตา (แตะเพื่อซูมใบหน้า)' : 'Eyes (Auto Face Zoom)'}
+              </span>
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {EYE_OPTIONS.map((opt) => {
+                  const selected = draftAppearance.eyeStyle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setFocusTarget('face');
+                        setDraftAppearance((d) => ({ ...d, eyeStyle: opt.id }));
+                      }}
+                      className={`min-h-[40px] px-3 py-1.5 rounded-xl border-2 font-headline text-label-sm shrink-0 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                        selected
+                          ? 'border-tertiary bg-purple-container text-on-tertiary-container'
+                          : 'border-outline-variant bg-surface-container-low/85 text-on-surface'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        {opt.icon}
+                      </span>
+                      <span>{isTh ? opt.labelTh : opt.labelEn}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Mouth quick picker */}
+            <div className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                {isTh ? 'ปากและรอยยิ้ม' : 'Mouth & Smile'}
+              </span>
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {MOUTH_OPTIONS.map((opt) => {
+                  const selected = draftAppearance.mouthStyle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setFocusTarget('face');
+                        setDraftAppearance((d) => ({ ...d, mouthStyle: opt.id }));
+                      }}
+                      className={`min-h-[40px] px-3 py-1.5 rounded-xl border-2 font-headline text-label-sm shrink-0 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                        selected
+                          ? 'border-tertiary bg-purple-container text-on-tertiary-container'
+                          : 'border-outline-variant bg-surface-container-low/85 text-on-surface'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        {opt.icon}
+                      </span>
+                      <span>{isTh ? opt.labelTh : opt.labelEn}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Skin Tone Swatches */}
+            <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                {isTh ? 'สีผิว:' : 'Skin Tone:'}
+              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                {SKIN_TONE_SWATCHES.map((sw) => {
+                  const selected = draftAppearance.skinTone === sw.hex;
+                  return (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      aria-label={isTh ? sw.labelTh : sw.labelEn}
+                      onClick={() => setDraftAppearance((d) => ({ ...d, skinTone: sw.hex }))}
+                      className={`w-8 h-8 rounded-full border-2 border-white shadow-sm cursor-pointer transition-transform ${
+                        selected ? 'ring-3 ring-primary scale-110' : 'hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: sw.hex }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 4. Learning Goal & Starting Level */}
+          <section className="rounded-3xl glass-panel p-3.5 md:p-gutter-lg flex flex-col gap-3">
+            <h2 className="font-title text-title-md md:text-title-lg text-on-surface">
+              {copy.learningGoalTitle} & {copy.startingLevelTitle}
+            </h2>
+
+            <div className="grid grid-cols-2 gap-2">
               {GOAL_CARDS.map((card) => {
                 const selected = goal === card.id;
                 return (
@@ -227,49 +594,29 @@ export function ProfileCreationScreen() {
                     key={card.id}
                     type="button"
                     onClick={() => setGoal(card.id)}
-                    className={`text-left p-2.5 md:p-4 rounded-lg md:rounded-xl border-2 flex items-center md:items-start gap-2 md:gap-3 transition-colors cursor-pointer ${
+                    className={`text-left p-2.5 md:p-3 rounded-2xl border-2 flex items-center gap-2 transition-colors cursor-pointer ${
                       selected
-                        ? 'border-primary bg-primary-container/70'
-                        : 'border-outline-variant bg-surface-container md:bg-surface-container-low hover:border-sky-blue'
+                        ? 'border-primary bg-primary-container/80'
+                        : 'border-outline-variant/80 bg-surface-container-low/80 hover:border-sky-blue'
                     }`}
                   >
                     <span
-                      className={`material-symbols-outlined text-title-lg md:text-headline-md shrink-0 ${
+                      className={`material-symbols-outlined text-title-lg shrink-0 ${
                         selected ? 'text-primary' : card.iconColor
                       }`}
                       aria-hidden="true"
                     >
                       {card.icon}
                     </span>
-                    <span className="flex flex-col min-w-0">
-                      <span
-                        className={`font-title text-label-sm md:text-title-md ${
-                          selected ? 'text-on-primary-container' : 'text-on-surface'
-                        }`}
-                      >
-                        {isTh ? card.titleTh : card.titleEn}
-                      </span>
-                      <span className="hidden md:block font-body text-body-md text-on-surface-variant">
-                        {isTh ? card.descTh : card.descEn}
-                      </span>
+                    <span className="font-title text-label-sm text-on-surface truncate">
+                      {isTh ? card.titleTh : card.titleEn}
                     </span>
                   </button>
                 );
               })}
             </div>
-          </section>
 
-          {/* Starting Level Card */}
-          <section className="rounded-xl md:rounded-2xl bg-surface-container-low border border-outline-variant shadow-sm md:shadow-md p-gutter-md md:p-gutter-lg flex flex-col gap-3 md:gap-gutter-md">
-            <div>
-              <h2 className="font-title text-title-md md:text-title-lg text-on-surface">
-                {copy.startingLevelTitle}
-              </h2>
-              <p className="hidden md:block font-body text-body-md text-on-surface-variant">
-                {copy.startingLevelSub}
-              </p>
-            </div>
-            <div className="grid grid-cols-3 gap-2 md:gap-gutter-sm">
+            <div className="grid grid-cols-3 gap-2">
               {LEVELS.map((lvl) => {
                 const selected = startingLevel === lvl.id;
                 return (
@@ -277,141 +624,115 @@ export function ProfileCreationScreen() {
                     key={lvl.id}
                     type="button"
                     onClick={() => setStartingLevel(lvl.id)}
-                    className={`min-h-[48px] p-2.5 md:p-4 rounded-lg md:rounded-xl border-2 text-center md:text-left flex flex-col justify-center gap-1 transition-colors cursor-pointer ${
+                    className={`min-h-[44px] p-2 rounded-2xl border-2 text-center flex flex-col justify-center cursor-pointer ${
                       selected
-                        ? 'border-primary bg-primary-container/70'
-                        : 'border-outline-variant bg-surface-container md:bg-surface-container-low hover:border-sky-blue'
+                        ? 'border-primary bg-primary-container/80'
+                        : 'border-outline-variant/80 bg-surface-container-low/80 hover:border-sky-blue'
                     }`}
                   >
                     <span
-                      className={`font-accent text-label-lg md:text-title-lg ${
+                      className={`font-accent text-label-lg ${
                         selected ? 'text-primary' : 'text-on-surface'
                       }`}
                     >
                       {lvl.id}
                     </span>
-                    <span className="hidden md:block font-body text-body-md text-on-surface-variant">
+                    <span className="hidden sm:block font-body text-[11px] text-on-surface-variant truncate">
                       {isTh ? lvl.descTh : lvl.descEn}
                     </span>
                   </button>
                 );
               })}
             </div>
-          </section>
-        </div>
 
-        {/* Right Column: Language, Accessibility Preferences & Next CTA */}
-        <div className="lg:col-span-5 flex flex-col gap-gutter-md lg:gap-gutter-lg">
-          {/* Preferred Language */}
-          <section className="rounded-xl md:rounded-2xl bg-surface-container-low border border-outline-variant shadow-sm md:shadow-md p-gutter-md md:p-gutter-lg flex flex-col gap-gutter-md">
-            <h2 className="font-title text-title-md md:text-title-lg text-on-surface">
-              {copy.preferredLangTitle}
-            </h2>
-            <div className="grid grid-cols-2 gap-gutter-sm">
-              <button
-                type="button"
-                onClick={() => setPreferredLanguage('th')}
-                className={`min-h-12 px-4 py-2.5 rounded-xl border-2 font-headline text-label-lg cursor-pointer ${
-                  preferredLanguage === 'th'
-                    ? 'border-primary bg-primary-container text-on-primary-container'
-                    : 'border-outline-variant bg-surface-container-low text-on-surface-variant hover:border-sky-blue'
-                }`}
-              >
-                ภาษาไทย (แนะนำ)
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreferredLanguage('en')}
-                className={`min-h-12 px-4 py-2.5 rounded-xl border-2 font-accent text-label-lg cursor-pointer ${
-                  preferredLanguage === 'en'
-                    ? 'border-primary bg-primary-container text-on-primary-container'
-                    : 'border-outline-variant bg-surface-container-low text-on-surface-variant hover:border-sky-blue'
-                }`}
-              >
-                English
-              </button>
+            {/* Compact Accessibility toggles including Deaf-Friendly Mode */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
+                <span className="font-label text-label-sm text-on-surface">
+                  {isTh ? 'โหมดผู้พิการทางหู' : 'Deaf-Friendly'}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={accessibility.deafFriendlyMode}
+                  onChange={() =>
+                    setAccessibility((a) => ({
+                      ...a,
+                      deafFriendlyMode: !a.deafFriendlyMode,
+                      visualCaptions: true,
+                    }))
+                  }
+                  className="w-5 h-5 rounded accent-primary"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
+                <span className="font-label text-label-sm text-on-surface">
+                  {isTh ? 'คำบรรยายภาพ' : 'Captions'}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={accessibility.visualCaptions}
+                  onChange={() =>
+                    setAccessibility((a) => ({ ...a, visualCaptions: !a.visualCaptions }))
+                  }
+                  className="w-5 h-5 rounded accent-primary"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
+                <span className="font-label text-label-sm text-on-surface">
+                  {isTh ? 'อักษรใหญ่' : 'Large Text'}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={accessibility.largeText}
+                  onChange={() => setAccessibility((a) => ({ ...a, largeText: !a.largeText }))}
+                  className="w-5 h-5 rounded accent-primary"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
+                <span className="font-label text-label-sm text-on-surface">
+                  {isTh ? 'ลดแอนิเมชัน' : 'Calm Motion'}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={accessibility.reducedMotion}
+                  onChange={() =>
+                    setAccessibility((a) => ({ ...a, reducedMotion: !a.reducedMotion }))
+                  }
+                  className="w-5 h-5 rounded accent-primary"
+                />
+              </label>
             </div>
           </section>
 
-          {/* Accessibility Preferences */}
-          <section className="rounded-xl md:rounded-2xl bg-surface-container-low border border-outline-variant shadow-sm md:shadow-md p-gutter-md md:p-gutter-lg flex flex-col gap-3 md:gap-gutter-md">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-title-lg text-tertiary" aria-hidden="true">
-                accessibility_new
+          {/* Primary & Secondary Action Buttons */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-2 min-h-13 px-5 py-3 rounded-full bg-primary text-on-primary border-b-4 border-on-primary-container/30 shadow-lg hover:brightness-110 active:translate-y-0.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                face_retouching_natural
               </span>
-              <h2 className="font-title text-title-md md:text-title-lg text-on-surface">
-                {copy.a11yTitle}
-              </h2>
-            </div>
-
-            <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-container cursor-pointer">
-              <span className="flex flex-col min-w-0">
-                <span className="font-title text-body-md md:text-title-md text-on-surface">
-                  {isTh ? 'โหมดแจ้งเตือนด้วยภาพและคำบรรยาย' : 'Visual Captions Mode'}
-                </span>
-                <span className="hidden md:block font-body text-body-md text-on-surface-variant">
-                  {isTh ? 'เล่นได้ครบทุกภารกิจโดยไม่ต้องเปิดเสียง' : 'Play completely without sound'}
-                </span>
+              <span className="font-headline text-label-lg whitespace-nowrap">
+                {isTh ? 'ถัดไป: แต่งหน้าตา & ชุด 3D' : 'Next: Detailed Face Studio'}
               </span>
-              <input
-                type="checkbox"
-                checked={accessibility.visualCaptions}
-                onChange={() =>
-                  setAccessibility((a) => ({ ...a, visualCaptions: !a.visualCaptions }))
-                }
-                className="w-6 h-6 rounded text-primary focus:ring-sky-blue shrink-0"
-              />
-            </label>
+            </button>
 
-            <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-container cursor-pointer">
-              <span className="flex flex-col min-w-0">
-                <span className="font-title text-body-md md:text-title-md text-on-surface">
-                  {isTh ? 'ตัวอักษรขนาดใหญ่พิเศษ' : 'Extra Large Text'}
-                </span>
-                <span className="hidden md:block font-body text-body-md text-on-surface-variant">
-                  {isTh ? 'ขยายข้อความบทสนทนาและคำอธิบาย' : 'Enlarge dialogue and lesson text'}
-                </span>
+            <button
+              type="button"
+              onClick={() => handleSaveAndGo('game-hud')}
+              className="w-full inline-flex items-center justify-center gap-2 min-h-13 px-5 py-3 rounded-full bg-secondary text-on-secondary border-b-4 border-on-secondary-container/30 shadow-lg hover:brightness-110 active:translate-y-0.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                sports_esports
               </span>
-              <input
-                type="checkbox"
-                checked={accessibility.largeText}
-                onChange={() => setAccessibility((a) => ({ ...a, largeText: !a.largeText }))}
-                className="w-6 h-6 rounded text-primary focus:ring-sky-blue shrink-0"
-              />
-            </label>
-
-            <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-container cursor-pointer">
-              <span className="flex flex-col min-w-0">
-                <span className="font-title text-body-md md:text-title-md text-on-surface">
-                  {isTh ? 'ลดการเคลื่อนไหว (Reduced Motion)' : 'Reduced Motion'}
-                </span>
-                <span className="hidden md:block font-body text-body-md text-on-surface-variant">
-                  {isTh ? 'ลดเอฟเฟกต์แอนิเมชันเพื่อความสบายตา' : 'Gentle transitions and reduced animations'}
-                </span>
+              <span className="font-headline text-label-lg whitespace-nowrap">
+                {isTh ? 'สร้างบัญชี & เข้าเมืองเลย' : 'Create & Enter Town'}
               </span>
-              <input
-                type="checkbox"
-                checked={accessibility.reducedMotion}
-                onChange={() =>
-                  setAccessibility((a) => ({ ...a, reducedMotion: !a.reducedMotion }))
-                }
-                className="w-6 h-6 rounded text-primary focus:ring-sky-blue shrink-0"
-              />
-            </label>
-          </section>
-
-          {/* Primary Action to Character Creator */}
-          <button
-            type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 min-h-14 px-6 py-3.5 rounded-full bg-primary text-on-primary border-b-4 border-on-primary-container/30 shadow-lg hover:brightness-110 active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 transition-transform duration-150 cursor-pointer"
-          >
-            <span className="font-headline text-label-lg">{copy.nextToStudio}</span>
-            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-              arrow_forward
-            </span>
-          </button>
-        </div>
-      </form>
+            </button>
+          </div>
+        </form>
+      </div>
     </main>
   );
 }

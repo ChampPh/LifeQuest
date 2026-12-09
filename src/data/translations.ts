@@ -63,6 +63,7 @@ export const UI_COPY: Record<
     hudRelaxedNote: string;
     townMapTitle: string;
     wardrobe: string;
+    shop: string;
     backpack: string;
     learningHub: string;
   }
@@ -129,6 +130,7 @@ export const UI_COPY: Record<
     hudRelaxedNote: 'เรียนรู้สบายๆ ไม่กดดัน',
     townMapTitle: 'แผนที่เมือง',
     wardrobe: 'ตู้เสื้อผ้า',
+    shop: 'ร้านค้าเหรียญ',
     backpack: 'กระเป๋า',
     learningHub: 'โหมดการเรียนรู้',
   },
@@ -194,6 +196,7 @@ export const UI_COPY: Record<
     hudRelaxedNote: 'Learn at your own pace',
     townMapTitle: 'Town Map',
     wardrobe: 'Wardrobe',
+    shop: 'Coin Shop',
     backpack: 'Backpack',
     learningHub: 'Learning Hub',
   },

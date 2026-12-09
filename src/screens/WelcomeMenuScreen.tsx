@@ -45,7 +45,7 @@ export function WelcomeMenuScreen() {
         <button
           type="button"
           onClick={() => navigate('profiles')}
-          className="inline-flex items-center gap-2 md:gap-3 px-3 md:px-4 py-1.5 md:py-2 rounded-full bg-surface-container-low/95 border border-outline-variant shadow-sm hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
+          className="inline-flex items-center gap-2 md:gap-3 px-3 md:px-4 py-1.5 md:py-2 rounded-full glass-panel hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
         >
           <SafeImage
             src={activeProfile.avatarUrl}
@@ -69,7 +69,7 @@ export function WelcomeMenuScreen() {
         <div className="flex items-center gap-1.5 md:gap-gutter-sm">
           {/* Language Selector */}
           <div
-            className="inline-flex items-center p-0.5 md:p-1 rounded-full bg-surface-container-low/95 border border-outline-variant shadow-sm"
+            className="inline-flex items-center p-0.5 md:p-1 rounded-full glass-panel"
             role="group"
             aria-label="เลือกภาษาเมนู"
           >
@@ -78,7 +78,7 @@ export function WelcomeMenuScreen() {
               onClick={() => setUiLanguage('th')}
               className={`min-h-[36px] md:min-h-[40px] px-3 md:px-4 py-1 rounded-full font-headline text-label-sm md:text-label-lg cursor-pointer ${
                 uiLanguage === 'th'
-                  ? 'bg-primary text-on-primary'
+                  ? 'bg-primary text-on-primary shadow-sm'
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -89,7 +89,7 @@ export function WelcomeMenuScreen() {
               onClick={() => setUiLanguage('en')}
               className={`min-h-[36px] md:min-h-[40px] px-3 md:px-4 py-1 rounded-full font-accent text-label-sm md:text-label-lg cursor-pointer ${
                 uiLanguage === 'en'
-                  ? 'bg-primary text-on-primary'
+                  ? 'bg-primary text-on-primary shadow-sm'
                   : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
@@ -102,7 +102,7 @@ export function WelcomeMenuScreen() {
             type="button"
             onClick={() => setModalMode('accessibility')}
             aria-label={copy.accessibility}
-            className="inline-flex items-center justify-center gap-2 w-11 h-11 md:w-auto md:min-h-[48px] md:px-4 md:py-2 rounded-full bg-surface-container-low/95 text-on-surface border border-outline-variant shadow-sm hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 w-11 h-11 md:w-auto md:min-h-[48px] md:px-4 md:py-2 rounded-full glass-panel text-on-surface hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
           >
             <span className="material-symbols-outlined text-title-lg text-tertiary" aria-hidden="true">
               accessibility_new
@@ -117,7 +117,7 @@ export function WelcomeMenuScreen() {
             type="button"
             onClick={() => setModalMode('settings')}
             aria-label={copy.settings}
-            className="inline-flex items-center justify-center w-11 h-11 md:w-12 md:h-12 rounded-full bg-surface-container-low/95 text-on-surface border border-outline-variant shadow-sm hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
+            className="inline-flex items-center justify-center w-11 h-11 md:w-12 md:h-12 rounded-full glass-panel text-on-surface hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               settings
@@ -208,7 +208,7 @@ export function WelcomeMenuScreen() {
               <button
                 type="button"
                 onClick={() => navigate('profiles')}
-                className="inline-flex items-center justify-center gap-1.5 md:gap-2 min-h-12 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-full bg-surface-container-low text-on-surface border border-outline-variant md:border-2 shadow-sm hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 md:gap-2 min-h-12 px-3 md:px-4 py-2.5 md:py-3 rounded-2xl md:rounded-full glass-panel text-on-surface hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-title-md md:text-title-lg text-primary" aria-hidden="true">
                   group
@@ -219,10 +219,10 @@ export function WelcomeMenuScreen() {
               <button
                 type="button"
                 onClick={() => navigate('character-creator')}
-                className="inline-flex items-center justify-center gap-1.5 md:gap-2 min-h-12 px-3 md:px-4 py-2.5 md:py-3 rounded-xl md:rounded-full bg-surface-container-low text-on-surface border border-outline-variant md:border-2 shadow-sm hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 md:gap-2 min-h-12 px-3 md:px-4 py-2.5 md:py-3 rounded-2xl md:rounded-full glass-panel text-on-surface hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-title-md md:text-title-lg text-tertiary" aria-hidden="true">
-                  school
+                  styler
                 </span>
                 <span className="font-headline text-label-lg whitespace-nowrap">{copy.learningModes}</span>
               </button>
@@ -232,7 +232,7 @@ export function WelcomeMenuScreen() {
 
         {/* Right Column: Main Character Showcase Card (Desktop) */}
         <div className="hidden lg:flex lg:col-span-6 justify-end">
-          <div className="relative w-[420px] rounded-2xl bg-surface-container-low/95 border-2 border-outline-variant shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+          <div className="relative w-[420px] rounded-3xl glass-panel shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-mint-container text-on-secondary-container font-label text-label-sm">
                 <span className="material-symbols-outlined text-title-md" aria-hidden="true">
@@ -277,13 +277,13 @@ export function WelcomeMenuScreen() {
 
       {/* Bottom Info Strip */}
       <footer className="hidden md:flex relative z-10 max-w-[1360px] w-full mx-auto items-center justify-between text-on-surface-variant">
-        <span className="font-label text-label-sm px-3.5 py-1.5 rounded-full bg-surface-container-low/95 border border-outline-variant">
+        <span className="font-label text-label-sm px-3.5 py-1.5 rounded-full glass-panel">
           {copy.localStorageNote}
         </span>
         <button
           type="button"
           onClick={() => navigate('splash')}
-          className="font-label text-label-sm px-3.5 py-1.5 rounded-full bg-surface-container-low/95 border border-outline-variant hover:text-primary cursor-pointer"
+          className="font-label text-label-sm px-3.5 py-1.5 rounded-full glass-panel hover:text-primary cursor-pointer"
         >
           {copy.backToSplash}
         </button>

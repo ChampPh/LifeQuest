@@ -99,7 +99,7 @@ export function ProfileSelectionScreen() {
   const emptyCount = Math.max(0, maxProfiles - profiles.length);
 
   return (
-    <main className="min-h-screen w-full bg-surface p-gutter-md md:p-gutter-xl pb-24 flex flex-col gap-gutter-md md:gap-gutter-lg max-w-[1360px] mx-auto">
+    <main className="studio-mesh-bg min-h-screen w-full p-gutter-md md:p-gutter-xl pb-24 flex flex-col gap-gutter-md md:gap-gutter-lg max-w-[1440px] mx-auto">
       <input
         ref={fileInputRef}
         type="file"
@@ -113,14 +113,16 @@ export function ProfileSelectionScreen() {
         <div className="flex items-center gap-3 md:gap-gutter-md">
           <button
             type="button"
-            onClick={() => navigate('welcome')}
-            className="inline-flex items-center justify-center gap-2 w-12 h-12 md:w-auto md:min-h-12 md:px-5 md:py-2.5 rounded-full bg-surface-container-low text-on-surface border border-outline-variant md:border-2 shadow-sm hover:bg-surface-container-high cursor-pointer shrink-0"
-            aria-label={copy.backToMenu}
+            onClick={() => navigate('create-profile')}
+            className="inline-flex items-center justify-center gap-2 w-12 h-12 md:w-auto md:min-h-12 md:px-5 md:py-2.5 rounded-full glass-panel text-on-surface hover:brightness-95 cursor-pointer shrink-0"
+            aria-label={uiLanguage === 'th' ? 'กลับหน้าสร้างบัญชี' : 'Back to Account Creation'}
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               arrow_back
             </span>
-            <span className="hidden md:inline font-headline text-label-lg">{copy.backToMenu}</span>
+            <span className="hidden md:inline font-headline text-label-lg">
+              {uiLanguage === 'th' ? 'สร้างบัญชี / แต่งตัว' : 'Create Account'}
+            </span>
           </button>
           <div>
             <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface">
@@ -168,9 +170,9 @@ export function ProfileSelectionScreen() {
           return (
             <article
               key={profile.id}
-              className={`h-full rounded-xl md:rounded-2xl bg-surface-container-low ${
-                isActive ? 'border-2 border-sky-blue' : 'border border-outline-variant'
-              } shadow-sm md:shadow-md p-gutter-md md:p-gutter-lg flex flex-col justify-between gap-3 md:gap-gutter-md`}
+              className={`h-full rounded-3xl glass-panel ${
+                isActive ? 'ring-2 ring-sky-blue' : ''
+              } p-gutter-md md:p-gutter-lg flex flex-col justify-between gap-3 md:gap-gutter-md`}
             >
               <div className="flex flex-col gap-3 md:gap-gutter-md">
                 <header className="flex items-center justify-between gap-3">
@@ -186,7 +188,7 @@ export function ProfileSelectionScreen() {
                         {profile.nickname}
                       </h2>
                       <p className="font-body text-label-sm md:text-body-md text-on-surface-variant truncate">
-                        {uiLanguage === 'th' ? 'ตัวละคร:' : 'Explorer:'} {profile.characterName}
+                        {profile.characterName} · {profile.pronouns.toUpperCase()}
                       </p>
                     </div>
                   </div>
@@ -311,12 +313,12 @@ export function ProfileSelectionScreen() {
       {/* Confirmation Modal for Destructive Delete */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 bg-dark-navy/50 flex items-center justify-center p-gutter-lg"
+          className="fixed inset-0 z-50 bg-dark-navy/45 backdrop-blur-sm flex items-center justify-center p-gutter-lg"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-modal-title"
         >
-          <div className="w-full max-w-md rounded-2xl bg-surface-container-low border border-outline-variant shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+          <div className="w-full max-w-md rounded-3xl glass-panel p-gutter-lg flex flex-col gap-gutter-md">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-full bg-coral-container flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-headline-md text-error" aria-hidden="true">

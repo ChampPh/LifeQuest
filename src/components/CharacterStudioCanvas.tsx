@@ -12,14 +12,18 @@ interface CharacterStudioCanvasProps {
   appearance: CharacterAppearance;
   turntableAngleDeg: number;
   zoomPercent: number;
+  focusTarget?: 'full' | 'face';
   reducedMotion: boolean;
+  className?: string;
 }
 
 export function CharacterStudioCanvas({
   appearance,
   turntableAngleDeg,
   zoomPercent,
+  focusTarget = 'full',
   reducedMotion,
+  className,
 }: CharacterStudioCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const [webglFailed, setWebglFailed] = useState(() => !isWebGLAvailable());
@@ -27,6 +31,7 @@ export function CharacterStudioCanvas({
   const appearanceRef = useRef(appearance);
   const targetAngleRef = useRef((turntableAngleDeg * Math.PI) / 180);
   const targetZoomRef = useRef(zoomPercent);
+  const focusTargetRef = useRef<'full' | 'face'>(focusTarget);
   const reducedMotionRef = useRef(reducedMotion);
 
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -54,6 +59,10 @@ export function CharacterStudioCanvas({
   }, [zoomPercent]);
 
   useEffect(() => {
+    focusTargetRef.current = focusTarget;
+  }, [focusTarget]);
+
+  useEffect(() => {
     reducedMotionRef.current = reducedMotion;
   }, [reducedMotion]);
 
@@ -76,7 +85,7 @@ export function CharacterStudioCanvas({
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.12;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -103,7 +112,7 @@ export function CharacterStudioCanvas({
     scene.environment = envTex;
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 50);
+    const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 50);
     camera.position.set(0, 1.35, 3.6);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -113,14 +122,14 @@ export function CharacterStudioCanvas({
     controls.minPolarAngle = Math.PI * 0.25;
     controls.maxPolarAngle = Math.PI * 0.56;
     controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.07;
+    controls.dampingFactor = 0.08;
 
-    // 3-point warm/cool studio lighting
-    const hemi = new THREE.HemisphereLight('#E8F2FF', '#F8C96B', 0.85);
+    // 3-point bright 3D cartoon studio lighting
+    const hemi = new THREE.HemisphereLight('#EBF5FF', '#FFE2A8', 0.95);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight('#FFF6E5', 1.65);
-    keyLight.position.set(3.2, 5.2, 3.8);
+    const keyLight = new THREE.DirectionalLight('#FFF7EA', 1.6);
+    keyLight.position.set(3.2, 5.2, 4.0);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 0.5;
@@ -133,15 +142,19 @@ export function CharacterStudioCanvas({
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#65BEA2', 0.75);
-    rimLight.position.set(-3, 3.5, -3.2);
+    const fillLight = new THREE.DirectionalLight('#B8DCFF', 0.55);
+    fillLight.position.set(-3.2, 2.8, 3.2);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight('#65BEA2', 0.85);
+    rimLight.position.set(-2.8, 3.5, -3.4);
     scene.add(rimLight);
 
-    // Turntable pedestal & contact shadow
+    // Turntable pedestal & luminous ring
     const pedestalGeo = new THREE.CylinderGeometry(0.95, 1.05, 0.12, 48);
     const pedestalMat = new THREE.MeshStandardMaterial({
       color: '#FFFFFF',
-      roughness: 0.45,
+      roughness: 0.38,
       metalness: 0.06,
     });
     const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
@@ -149,15 +162,17 @@ export function CharacterStudioCanvas({
     pedestal.receiveShadow = true;
     scene.add(pedestal);
 
-    const ringGeo = new THREE.TorusGeometry(0.96, 0.02, 10, 48);
+    const ringGeo = new THREE.TorusGeometry(0.96, 0.022, 10, 48);
     const ringMat = new THREE.MeshStandardMaterial({
       color: '#5799D2',
-      roughness: 0.35,
-      metalness: 0.3,
+      roughness: 0.3,
+      metalness: 0.35,
+      emissive: '#5799D2',
+      emissiveIntensity: 0.18,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.005;
+    ring.position.y = 0.006;
     scene.add(ring);
 
     const shadowTex = createContactShadowTexture();
@@ -166,7 +181,7 @@ export function CharacterStudioCanvas({
       map: shadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.55,
+      opacity: 0.5,
     });
     const shadowPlane = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
     shadowPlane.rotation.x = -Math.PI / 2;
@@ -221,8 +236,15 @@ export function CharacterStudioCanvas({
         );
       }
 
-      // Smooth zoom adjustment keeping OrbitControls direction
-      const desiredDist = THREE.MathUtils.mapLinear(targetZoomRef.current, 80, 130, 4.3, 2.55);
+      // Smooth focus target & zoom (Face close-up vs Full Body)
+      const isFace = focusTargetRef.current === 'face';
+      const heightFactor = (appearanceRef.current.height || 100) / 100;
+      const desiredTargetY = isFace ? 1.36 * heightFactor : 0.92;
+      controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTargetY, 8, delta);
+
+      const desiredDist = isFace
+        ? 1.55
+        : THREE.MathUtils.mapLinear(targetZoomRef.current, 80, 130, 4.3, 2.55);
       baseDir.copy(camera.position).sub(controls.target);
       const currentDist = baseDir.length();
       if (currentDist > 0.001) {
@@ -274,11 +296,11 @@ export function CharacterStudioCanvas({
 
   if (webglFailed) {
     return (
-      <div className="relative w-full h-full min-h-[280px] flex items-center justify-center">
+      <div className={`relative w-full flex items-center justify-center ${className || 'h-[250px] md:h-[430px]'}`}>
         <SafeImage
           src={STITCH_IMAGES.explorerFull}
           alt="ตัวอย่างตัวละคร 3 มิติเต็มตัว"
-          className="w-[260px] md:w-[320px] h-[300px] md:h-[400px] object-cover object-top rounded-2xl shadow-xl border-2 border-surface-container-low"
+          className="h-full max-h-[380px] object-cover object-top rounded-2xl shadow-xl border-2 border-surface-container-low"
           fallbackIcon="face"
         />
       </div>
@@ -289,7 +311,7 @@ export function CharacterStudioCanvas({
     <div
       ref={mountRef}
       aria-label="มุมมองตัวละคร 3 มิติแบบหมุนได้ 360 องศา"
-      className="w-full h-[270px] md:h-[430px] cursor-grab active:cursor-grabbing"
+      className={`w-full cursor-grab active:cursor-grabbing touch-none ${className || 'h-[250px] md:h-[430px]'}`}
     />
   );
 }
