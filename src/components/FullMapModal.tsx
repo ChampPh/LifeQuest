@@ -157,6 +157,31 @@ export function FullMapModal({
             );
           })}
 
+          {/* Space Launch Pad Fast-Travel Pin */}
+          <button
+            type="button"
+            onClick={() => {
+              onFastTravel(11.6, -16.8, isTh ? 'ฐานปล่อยจรวดคำศัพท์' : 'Rocket Launch Pad');
+              onClose();
+            }}
+            style={{ left: '73.5%', top: '16.5%' }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-2xl bg-slate-900 text-white border-2 border-cyan-300 shadow-lg hover:scale-105 transition-transform flex items-center gap-1.5 cursor-pointer"
+          >
+            <div className="w-7 h-7 rounded-full bg-cyan-500/25 text-cyan-300 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                rocket_launch
+              </span>
+            </div>
+            <div className="text-left leading-tight">
+              <span className="font-title text-[12px] text-white block whitespace-nowrap">
+                {isTh ? 'ฐานปล่อยจรวด' : 'Launch Pad'}
+              </span>
+              <span className="font-accent text-[10px] text-cyan-300 block whitespace-nowrap">
+                {isTh ? 'มินิเกมอวกาศ' : 'Rocket Blaster'}
+              </span>
+            </div>
+          </button>
+
           {/* Live Player Marker */}
           <div
             style={{ left: `${playerLeftPct}%`, top: `${playerTopPct}%` }}

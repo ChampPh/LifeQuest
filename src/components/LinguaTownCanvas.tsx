@@ -33,6 +33,7 @@ export interface PlayerWorldState {
   zoneNameTh: string;
   nearestNpc: NpcId | null;
   nearestProp: WorldPropDefinition | null;
+  nearLaunchPad: boolean;
   statusAction: 'idle' | 'walk' | 'run' | 'jump';
   effectiveDayPhase: 'morning' | 'sunset' | 'night';
   activeQualityTier: 'high' | 'medium' | 'low';
@@ -53,9 +54,11 @@ interface LinguaTownCanvasProps {
   atmosphere: WorldAtmosphereSettings;
   graphicsQuality?: GraphicsQualityId;
   discoveredProps: string[];
+  paused?: boolean;
   onWorldUpdate: (state: PlayerWorldState) => void;
   onInteractNpc: (npcId: NpcId) => void;
   onInspectProp: (prop: WorldPropDefinition) => void;
+  onLaunchRocket?: () => void;
   controlsApiRef: React.MutableRefObject<WorldControlsApi | null>;
 }
 
@@ -293,15 +296,19 @@ function resolveNearestZone(x: number, z: number) {
   return best;
 }
 
+export const SPACE_LAUNCH_PAD_POS = { x: 13.2, z: -18.8 };
+
 export function LinguaTownCanvas({
   appearance,
   reducedMotion,
   atmosphere,
   graphicsQuality = 'auto',
   discoveredProps,
+  paused = false,
   onWorldUpdate,
   onInteractNpc,
   onInspectProp,
+  onLaunchRocket,
   controlsApiRef,
 }: LinguaTownCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -312,9 +319,11 @@ export function LinguaTownCanvas({
   const atmosphereRef = useRef(atmosphere);
   const graphicsQualityRef = useRef<GraphicsQualityId>(graphicsQuality);
   const discoveredPropsRef = useRef<Set<string>>(new Set(discoveredProps));
+  const pausedRef = useRef(paused);
   const onWorldUpdateRef = useRef(onWorldUpdate);
   const onInteractNpcRef = useRef(onInteractNpc);
   const onInspectPropRef = useRef(onInspectProp);
+  const onLaunchRocketRef = useRef(onLaunchRocket);
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const playerRigRef = useRef<CharacterRig | null>(null);
@@ -351,10 +360,15 @@ export function LinguaTownCanvas({
   }, [discoveredProps]);
 
   useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
     onWorldUpdateRef.current = onWorldUpdate;
     onInteractNpcRef.current = onInteractNpc;
     onInspectPropRef.current = onInspectProp;
-  }, [onWorldUpdate, onInteractNpc, onInspectProp]);
+    onLaunchRocketRef.current = onLaunchRocket;
+  }, [onWorldUpdate, onInteractNpc, onInspectProp, onLaunchRocket]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -1290,6 +1304,128 @@ export function LinguaTownCanvas({
     const birdFlock = buildSongbirdFlock(scene, track);
     const butterflies = buildButterflyGroup(scene, track);
 
+    // --- 3D Lingua Spaceport Launch Pad (Rocket Word Blaster Entry) ---
+    const launchPadGroup = new THREE.Group();
+    launchPadGroup.position.set(SPACE_LAUNCH_PAD_POS.x, 0, SPACE_LAUNCH_PAD_POS.z);
+
+    const padDeckMat = track(
+      new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.45, metalness: 0.62 })
+    );
+    const padCautionMat = track(
+      new THREE.MeshStandardMaterial({
+        color: '#F59E0B',
+        emissive: '#F59E0B',
+        emissiveIntensity: 0.35,
+        roughness: 0.35,
+        metalness: 0.3,
+      })
+    );
+    const padCyanGlowMat = track(
+      new THREE.MeshStandardMaterial({
+        color: '#38BDF8',
+        emissive: '#0EA5E9',
+        emissiveIntensity: 0.9,
+        roughness: 0.2,
+      })
+    );
+    const padRocketBodyMat = track(
+      new THREE.MeshPhysicalMaterial({
+        color: '#F8FAFC',
+        roughness: 0.25,
+        metalness: 0.35,
+        clearcoat: 0.85,
+      })
+    );
+    const padRocketAccentMat = track(
+      new THREE.MeshStandardMaterial({
+        color: '#EF4444',
+        roughness: 0.35,
+        metalness: 0.45,
+      })
+    );
+
+    const padBase = new THREE.Mesh(track(new THREE.CylinderGeometry(2.4, 2.75, 0.28, 8)), padDeckMat);
+    padBase.position.y = 0.14;
+    padBase.receiveShadow = true;
+    padBase.castShadow = !isSoftwareGl;
+
+    const padStep = new THREE.Mesh(track(new THREE.CylinderGeometry(1.7, 1.9, 0.16, 8)), padCautionMat);
+    padStep.position.y = 0.34;
+    padStep.receiveShadow = true;
+
+    const padEnergyRing = new THREE.Mesh(
+      track(new THREE.TorusGeometry(2.05, 0.06, 10, 32)),
+      padCyanGlowMat
+    );
+    padEnergyRing.rotation.x = Math.PI / 2;
+    padEnergyRing.position.y = 0.3;
+
+    // 4 Corner Bollards
+    const bollardGeo = track(new THREE.CylinderGeometry(0.1, 0.12, 0.72, 8));
+    const bollardTopGeo = track(new THREE.SphereGeometry(0.11, 8, 8));
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2 + Math.PI / 4;
+      const bx = Math.cos(ang) * 2.15;
+      const bz = Math.sin(ang) * 2.15;
+      const post = new THREE.Mesh(bollardGeo, padDeckMat);
+      post.position.set(bx, 0.5, bz);
+      const top = new THREE.Mesh(bollardTopGeo, padCyanGlowMat);
+      top.position.set(bx, 0.9, bz);
+      launchPadGroup.add(post, top);
+    }
+
+    // Steel Gantry Tower
+    const gantryTower = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 3.3, 0.32)), padDeckMat);
+    gantryTower.position.set(-1.15, 1.85, -0.9);
+    gantryTower.castShadow = !isSoftwareGl;
+    const gantryArm = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 0.18, 0.24)), padCautionMat);
+    gantryArm.position.set(-0.62, 2.85, -0.45);
+    gantryArm.rotation.y = -0.45;
+    launchPadGroup.add(gantryTower, gantryArm);
+
+    // Docked Mini-Rocket on Pad
+    const dockedRocket = new THREE.Group();
+    dockedRocket.position.set(0, 0.55, 0);
+    const drNozzle = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.34, 0.38, 12)), padDeckMat);
+    drNozzle.position.y = 0.18;
+    const drBody = new THREE.Mesh(track(new THREE.CylinderGeometry(0.38, 0.42, 1.65, 16)), padRocketBodyMat);
+    drBody.position.y = 1.15;
+    drBody.castShadow = !isSoftwareGl;
+    const drNose = new THREE.Mesh(track(new THREE.ConeGeometry(0.38, 0.78, 16)), padRocketAccentMat);
+    drNose.position.y = 2.35;
+    drNose.castShadow = !isSoftwareGl;
+    const drWindow = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 12, 10)), padCyanGlowMat);
+    drWindow.position.set(0, 1.38, 0.33);
+    const drFinGeo = track(new THREE.BoxGeometry(0.08, 0.55, 0.42));
+    for (let f = 0; f < 4; f++) {
+      const finHolder = new THREE.Group();
+      finHolder.rotation.y = (f * Math.PI) / 2;
+      const fin = new THREE.Mesh(drFinGeo, padRocketAccentMat);
+      fin.position.set(0, 0.62, 0.44);
+      fin.rotation.x = 0.22;
+      finHolder.add(fin);
+      dockedRocket.add(finHolder);
+    }
+    dockedRocket.add(drNozzle, drBody, drNose, drWindow);
+
+    const launchBeacon = new THREE.Mesh(
+      track(new THREE.OctahedronGeometry(0.28, 0)),
+      padCyanGlowMat
+    );
+    launchBeacon.position.y = 3.7;
+
+    const launchHitBox = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(2.6, 2.6, 3.8, 10)),
+      proxyMat
+    );
+    launchHitBox.position.y = 1.9;
+    launchHitBox.layers.set(1);
+    launchHitBox.userData.launchPad = true;
+    propHitTargets.push(launchHitBox);
+
+    launchPadGroup.add(padBase, padStep, padEnergyRing, dockedRocket, launchBeacon, launchHitBox);
+    scene.add(launchPadGroup);
+
     // --- Player Character + Contact Shadow ---
     const playerRig = buildStylizedCharacter(appearanceRef.current);
     playerRig.root.position.set(0, 0, 4.2);
@@ -1326,6 +1462,7 @@ export function LinguaTownCanvas({
     let playerY = 0;
     let currentNearestNpc: NpcId | null = null;
     let currentNearestProp: WorldPropDefinition | null = null;
+    let currentNearLaunchPad = false;
 
     let camYawOffset = 0;
     let camHeightOffset = 6.0;
@@ -1363,6 +1500,7 @@ export function LinguaTownCanvas({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (pausedRef.current) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       keys[e.code] = true;
       if (e.code === 'Space' && playerY <= 0.01) {
@@ -1372,6 +1510,8 @@ export function LinguaTownCanvas({
       if (e.code === 'KeyE') {
         if (currentNearestNpc) {
           onInteractNpcRef.current(currentNearestNpc);
+        } else if (currentNearLaunchPad) {
+          onLaunchRocketRef.current?.();
         } else if (currentNearestProp) {
           onInspectPropRef.current(currentNearestProp);
         }
@@ -1419,6 +1559,10 @@ export function LinguaTownCanvas({
         const hitNpcId = hits[0].object.userData.npcId as NpcId | undefined;
         if (hitNpcId) {
           onInteractNpcRef.current(hitNpcId);
+          return;
+        }
+        if (hits[0].object.userData.launchPad) {
+          onLaunchRocketRef.current?.();
           return;
         }
         const hitPropId = hits[0].object.userData.propId as string | undefined;
@@ -1512,6 +1656,10 @@ export function LinguaTownCanvas({
     const tick = () => {
       if (disposed) return;
       const rawDelta = clock.getDelta();
+      if (pausedRef.current) {
+        frameId = window.setTimeout(tick, 180);
+        return;
+      }
       const delta = Math.min(rawDelta, 0.08);
       const elapsed = clock.getElapsedTime();
 
@@ -1792,6 +1940,13 @@ export function LinguaTownCanvas({
         }
         currentNearestProp = bestProp;
 
+        // Nearest Space Launch Pad check
+        const distPad = Math.hypot(
+          activePlayer.root.position.x - SPACE_LAUNCH_PAD_POS.x,
+          activePlayer.root.position.z - SPACE_LAUNCH_PAD_POS.z
+        );
+        currentNearLaunchPad = distPad < 4.1;
+
         if (elapsed - lastReportTime > 0.08) {
           lastReportTime = elapsed;
           const zone = resolveNearestZone(activePlayer.root.position.x, activePlayer.root.position.z);
@@ -1804,6 +1959,7 @@ export function LinguaTownCanvas({
             zoneNameTh: zone.nameTh,
             nearestNpc: bestNpc,
             nearestProp: bestProp,
+            nearLaunchPad: currentNearLaunchPad,
             statusAction,
             effectiveDayPhase: phase,
             activeQualityTier: effectiveTier,
@@ -1827,6 +1983,14 @@ export function LinguaTownCanvas({
           n.marker.rotation.y = elapsed * 1.6;
         }
       });
+
+      // Animate Space Launch Pad beacon & subtle glow
+      if (!reducedMotionRef.current) {
+        launchBeacon.position.y = 3.7 + Math.sin(elapsed * 2.8) * 0.14;
+        launchBeacon.rotation.y = elapsed * 2.1;
+        padCyanGlowMat.emissiveIntensity = 0.75 + Math.sin(elapsed * 3.4) * 0.25;
+        dockedRocket.position.y = 0.55 + Math.sin(elapsed * 1.8) * 0.03;
+      }
 
       // Animate Prop Beacons (change tint after discovery)
       propVisuals.forEach((pv, idx) => {

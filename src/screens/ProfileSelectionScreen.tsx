@@ -28,12 +28,20 @@ export function ProfileSelectionScreen() {
     deleteProfile,
     exportSavesJson,
     importSavesJson,
+    cloudUser,
+    authReady,
+    cloudSyncStatus,
+    cloudSyncError,
+    signInWithGoogle,
+    signOutCloud,
+    pushSaveToCloud,
     uiLanguage,
     showToast,
   } = useGame();
 
   const copy = UI_COPY[uiLanguage];
   const [deleteTarget, setDeleteTarget] = useState<PlayerProfile | null>(null);
+  const [cloudBusy, setCloudBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handlePlayProfile = (profile: PlayerProfile) => {
@@ -158,6 +166,122 @@ export function ProfileSelectionScreen() {
           </button>
         </div>
       </header>
+
+      {/* Firebase Google Cloud Account Banner */}
+      <section
+        aria-label={uiLanguage === 'th' ? 'บัญชีคลาวด์ Firebase' : 'Firebase Cloud Account'}
+        className="rounded-3xl glass-panel p-4 flex flex-col gap-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {cloudUser?.photoURL ? (
+              <img
+                src={cloudUser.photoURL}
+                alt={cloudUser.displayName || 'Google User'}
+                referrerPolicy="no-referrer"
+                className="w-11 h-11 rounded-full border-2 border-white shadow-sm shrink-0"
+              />
+            ) : (
+              <div className="w-11 h-11 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
+                  {cloudUser ? 'cloud_done' : 'cloud_sync'}
+                </span>
+              </div>
+            )}
+            <div className="min-w-0">
+              <h2 className="font-title text-title-sm md:text-title-md text-on-surface truncate">
+                {cloudUser
+                  ? `${cloudUser.displayName || cloudUser.email}`
+                  : uiLanguage === 'th'
+                  ? 'ซิงค์ความคืบหน้าขึ้นคลาวด์ด้วย Google (Firebase)'
+                  : 'Sync Progress to Cloud with Google (Firebase)'}
+              </h2>
+              <p className="font-label text-label-sm text-on-surface-variant truncate">
+                {cloudUser
+                  ? cloudSyncStatus === 'syncing'
+                    ? uiLanguage === 'th'
+                      ? 'กำลังบันทึกข้อมูลขึ้นคลาวด์...'
+                      : 'Syncing to cloud...'
+                    : uiLanguage === 'th'
+                    ? `เชื่อมต่อบัญชี ${cloudUser.email} แล้ว · บันทึกอัตโนมัติ`
+                    : `Connected ${cloudUser.email} · Auto-sync active`
+                  : uiLanguage === 'th'
+                  ? 'ล็อกอินครั้งเดียวเพื่อเก็บคำศัพท์ ประวัติการเรียน และสถิติจรวดข้ามทุกอุปกรณ์'
+                  : 'Sign in once to back up vocabulary, study logs, and Rocket stats across devices'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!cloudUser ? (
+              <button
+                type="button"
+                disabled={!authReady || cloudBusy}
+                onClick={async () => {
+                  setCloudBusy(true);
+                  const res = await signInWithGoogle();
+                  setCloudBusy(false);
+                  showToast(res.message);
+                }}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 rounded-full bg-primary text-on-primary font-headline text-label-md shadow-sm hover:brightness-110 disabled:opacity-60 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  login
+                </span>
+                <span>
+                  {cloudBusy
+                    ? uiLanguage === 'th'
+                      ? 'กำลังเข้าสู่ระบบ...'
+                      : 'Signing in...'
+                    : uiLanguage === 'th'
+                    ? 'เข้าสู่ระบบ Google'
+                    : 'Google Sign-In'}
+                </span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={cloudBusy || cloudSyncStatus === 'syncing'}
+                  onClick={async () => {
+                    setCloudBusy(true);
+                    const res = await pushSaveToCloud();
+                    setCloudBusy(false);
+                    showToast(res.message);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-1.5 rounded-full bg-secondary text-on-secondary font-headline text-label-sm cursor-pointer disabled:opacity-60"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    cloud_upload
+                  </span>
+                  <span>{uiLanguage === 'th' ? 'ซิงค์ตอนนี้' : 'Sync Now'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOutCloud();
+                    showToast(
+                      uiLanguage === 'th' ? 'ออกจากระบบคลาวด์แล้ว' : 'Signed out of cloud'
+                    );
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-1.5 rounded-full bg-surface-container text-on-surface border border-outline-variant font-headline text-label-sm cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    logout
+                  </span>
+                  <span>{uiLanguage === 'th' ? 'ออกจากระบบ' : 'Sign Out'}</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {cloudSyncError && (
+          <p className="rounded-xl bg-error-container/80 border border-error/40 px-3 py-2 text-xs text-on-error-container font-medium">
+            {cloudSyncError}
+          </p>
+        )}
+      </section>
 
       {/* Up to 5 Local Profiles Grid */}
       <section aria-label="รายการโปรไฟล์ผู้เล่น" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-gutter-lg items-stretch">

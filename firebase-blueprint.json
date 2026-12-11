@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "UserCloudSave": {
+      "title": "UserCloudSave",
+      "description": "Cloud-synced player profiles, study history, SRS progress, Rocket Word Blaster stats, and preferences owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the save owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown on the player's cloud account badge.",
+          "maxLength": 120
+        },
+        "activeProfileId": {
+          "type": "string",
+          "description": "Currently selected profile ID within the profiles array.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uiLanguage": {
+          "type": "string",
+          "enum": ["th", "en"],
+          "description": "Preferred UI language code."
+        },
+        "profiles": {
+          "type": "array",
+          "description": "Bounded list of up to 5 explorer profiles with vocabulary, SRS, and Rocket stats."
+        },
+        "presets": {
+          "type": "array",
+          "description": "Bounded list of up to 5 saved 3D avatar appearance presets."
+        },
+        "schemaVersion": {
+          "type": "number",
+          "description": "Save format version integer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud save document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest cloud save update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "activeProfileId",
+        "uiLanguage",
+        "profiles",
+        "presets",
+        "schemaVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserCloudSave"
+      },
+      "description": "Private cloud save document storing up to 5 explorer profiles, vocabulary progress, SRS cards, study history, and Rocket Word Blaster records for each signed-in user."
+    }
+  }
+}

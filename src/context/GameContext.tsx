@@ -1,4 +1,7 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import type {
   AccessibilitySettings,
   AudioPreferences,
@@ -9,11 +12,13 @@ import type {
   LearningGoal,
   PlayerProfile,
   PronounId,
+  RocketRunRecord,
   ScreenId,
   ShopItemDefinition,
   SrsCardProgress,
   SrsGradeId,
   StartingLevel,
+  StudyActivityEntry,
   UiLanguage,
   UiScaleId,
   WorldAtmosphereSettings,
@@ -25,11 +30,13 @@ import {
   STARTER_UNLOCKED_ITEMS,
   STITCH_IMAGES,
 } from '../data/assets';
-import { STARTER_PROFILES } from '../data/curriculum';
+import { DEFAULT_ROCKET_STATS, STARTER_PROFILES } from '../data/curriculum';
 import { createInitialSrsCard, scheduleSrsReview } from '../utils/srsEngine';
 
 const STORAGE_KEY = 'lifequest_english_world_v1';
 const MAX_PROFILES = 5;
+
+export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 interface PersistedState {
   profiles: PlayerProfile[];
@@ -71,6 +78,12 @@ interface GameContextValue {
   discoverWorldProp: (propId: string, wordEn: string, rewardExp: number, rewardCoins: number) => boolean;
   setFlashcardMastery: (word: string, status: 'learning' | 'mastered') => void;
   reviewSrsWord: (word: string, grade: SrsGradeId) => SrsCardProgress;
+  recordRocketRun: (
+    run: Omit<RocketRunRecord, 'id' | 'playedAt'>,
+    blastedWords: string[],
+    rewardExp: number,
+    rewardCoins: number
+  ) => void;
   purchaseShopItem: (item: ShopItemDefinition) => { ok: boolean; message: string };
   uiLanguage: UiLanguage;
   setUiLanguage: (lang: UiLanguage) => void;
@@ -78,12 +91,56 @@ interface GameContextValue {
   savePreset: (name: string, appearance: CharacterAppearance) => void;
   exportSavesJson: () => string;
   importSavesJson: (jsonText: string) => { ok: boolean; message: string };
+  exportSyncCode: () => string;
+  importSyncCode: (code: string) => { ok: boolean; message: string };
+  cloudUser: User | null;
+  authReady: boolean;
+  cloudSyncStatus: CloudSyncStatus;
+  cloudSyncError: string | null;
+  lastSyncedAt: string | null;
+  signInWithGoogle: () => Promise<{ ok: boolean; message: string }>;
+  signOutCloud: () => Promise<void>;
+  pushSaveToCloud: () => Promise<{ ok: boolean; message: string }>;
+  pullSaveFromCloud: () => Promise<{ ok: boolean; message: string }>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
   maxProfiles: number;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
+
+function stripUndefinedDeep<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function scoreProfileProgress(p: PlayerProfile): number {
+  return (
+    p.level * 10000 +
+    p.exp +
+    p.learnedWords.length * 40 +
+    p.completedQuests.length * 120 +
+    p.completedRoleplays.length * 100 +
+    (p.rocketStats?.totalBlasted || 0) * 25 +
+    (p.studyLog?.length || 0) * 10
+  );
+}
+
+function mergeProfileLists(localList: PlayerProfile[], cloudList: PlayerProfile[]): PlayerProfile[] {
+  const byId = new Map<string, PlayerProfile>();
+  for (const cp of cloudList) {
+    byId.set(cp.id, normalizeProfile(cp));
+  }
+  for (const lp of localList) {
+    const normalizedLocal = normalizeProfile(lp);
+    const existing = byId.get(normalizedLocal.id);
+    if (!existing) {
+      byId.set(normalizedLocal.id, normalizedLocal);
+    } else if (scoreProfileProgress(normalizedLocal) > scoreProfileProgress(existing)) {
+      byId.set(normalizedLocal.id, normalizedLocal);
+    }
+  }
+  return Array.from(byId.values()).slice(0, MAX_PROFILES);
+}
 
 function applyExpAndLevel(
   currentLevel: number,
@@ -164,6 +221,17 @@ function normalizeProfile(raw: Partial<PlayerProfile>): PlayerProfile {
       raw.flashcardMastery && typeof raw.flashcardMastery === 'object' ? raw.flashcardMastery : {},
     srsProgress:
       raw.srsProgress && typeof raw.srsProgress === 'object' ? raw.srsProgress : {},
+    rocketStats: {
+      ...DEFAULT_ROCKET_STATS,
+      ...(raw.rocketStats && typeof raw.rocketStats === 'object' ? raw.rocketStats : {}),
+      recentRuns: Array.isArray(raw.rocketStats?.recentRuns)
+        ? raw.rocketStats!.recentRuns
+        : [],
+      weakWords: Array.isArray(raw.rocketStats?.weakWords)
+        ? raw.rocketStats!.weakWords
+        : [],
+    },
+    studyLog: Array.isArray(raw.studyLog) ? raw.studyLog : [],
     streakDays: typeof raw.streakDays === 'number' ? raw.streakDays : 1,
     lastStudyDate: typeof raw.lastStudyDate === 'string' ? raw.lastStudyDate : '',
     audioPreferences: {
@@ -239,6 +307,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Firebase Auth & Cloud Firestore Sync State
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('idle');
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const hydratedUidRef = useRef<string | null>(null);
+  const hasCloudDocRef = useRef(false);
+  const lastPushedDigestRef = useRef<string>('');
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -246,6 +327,215 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       // Storage full or unavailable
     }
   }, [state]);
+
+  const formatCloudErrorText = useCallback((err: unknown, lang: UiLanguage): string => {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isTh = lang === 'th';
+    if (msg.includes('permission') || msg.includes('PERMISSION_DENIED')) {
+      return isTh
+        ? 'สิทธิ์ Firestore ยังไม่อนุญาต (Missing permissions) กรุณานำกฎใน firestore.rules ไปวางใน Firebase Console -> Firestore -> Rules'
+        : 'Firestore permission denied. Please paste firestore.rules in Firebase Console -> Firestore -> Rules.';
+    }
+    if (msg.includes('auth/operation-not-allowed')) {
+      return isTh
+        ? 'ยังไม่ได้เปิดใช้ Google Sign-In ใน Firebase Console -> Authentication -> Sign-in method'
+        : 'Enable Google Sign-In in Firebase Console -> Authentication -> Sign-in method.';
+    }
+    if (msg.includes('auth/unauthorized-domain')) {
+      return isTh
+        ? 'โดเมนนี้ยังไม่อยู่ในรายการอนุญาตของ Firebase Console -> Authentication -> Settings -> Authorized domains'
+        : 'Add this domain to Firebase Console -> Authentication -> Settings -> Authorized domains.';
+    }
+    if (msg.includes('auth/popup-blocked')) {
+      return isTh
+        ? 'เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กรุณาอนุญาตป๊อปอัปเพื่อเข้าสู่ระบบ Google'
+        : 'Popup blocked by browser. Please allow popups to sign in with Google.';
+    }
+    if (msg.includes('offline')) {
+      return isTh
+        ? 'ยังเชื่อมต่อ Firestore ของโปรเจกต์ lifequest-7e014 ไม่ได้ (หากยังไม่ได้สร้างฐานข้อมูล ให้ไปที่ Firebase Console -> Firestore Database -> กด Create database)'
+        : 'Firestore is offline or not yet created in lifequest-7e014 (check Firebase Console -> Firestore Database -> Create database).';
+    }
+    return isTh ? `เชื่อมต่อคลาวด์ไม่สำเร็จ: ${msg}` : `Cloud sync error: ${msg}`;
+  }, []);
+
+  const writeCloudSave = useCallback(
+    async (user: User, payloadState: PersistedState): Promise<{ ok: boolean; message: string }> => {
+      const path = `users/${user.uid}`;
+      const docRef = doc(db, 'users', user.uid);
+      const cleanProfiles = stripUndefinedDeep(payloadState.profiles.slice(0, MAX_PROFILES));
+      const cleanPresets = stripUndefinedDeep(payloadState.presets.slice(0, 5));
+      const displayName = (user.displayName || user.email || 'Explorer').slice(0, 120);
+
+      setCloudSyncStatus('syncing');
+      setCloudSyncError(null);
+      try {
+        if (hasCloudDocRef.current) {
+          await updateDoc(docRef, {
+            displayName,
+            activeProfileId: payloadState.activeProfileId,
+            uiLanguage: payloadState.uiLanguage,
+            profiles: cleanProfiles,
+            presets: cleanPresets,
+            schemaVersion: 2,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(docRef, {
+            ownerId: user.uid,
+            displayName,
+            activeProfileId: payloadState.activeProfileId,
+            uiLanguage: payloadState.uiLanguage,
+            profiles: cleanProfiles,
+            presets: cleanPresets,
+            schemaVersion: 2,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          hasCloudDocRef.current = true;
+        }
+        lastPushedDigestRef.current = JSON.stringify({
+          profiles: payloadState.profiles,
+          activeProfileId: payloadState.activeProfileId,
+          uiLanguage: payloadState.uiLanguage,
+          presets: payloadState.presets,
+        });
+        setCloudSyncStatus('synced');
+        setLastSyncedAt(new Date().toISOString());
+        return {
+          ok: true,
+          message:
+            payloadState.uiLanguage === 'th'
+              ? 'บันทึกข้อมูลขึ้นคลาวด์ Firebase เรียบร้อย'
+              : 'Saved progress to Firebase cloud!',
+        };
+      } catch (err) {
+        try {
+          handleFirestoreError(err, hasCloudDocRef.current ? OperationType.UPDATE : OperationType.CREATE, path);
+        } catch (wrapped) {
+          const msg = formatCloudErrorText(wrapped, payloadState.uiLanguage);
+          setCloudSyncStatus('error');
+          setCloudSyncError(msg);
+          return { ok: false, message: msg };
+        }
+        return { ok: false, message: 'Cloud write failed.' };
+      }
+    },
+    [formatCloudErrorText]
+  );
+
+  const hydrateFromCloud = useCallback(
+    async (user: User, overwriteLocal: boolean): Promise<{ ok: boolean; message: string }> => {
+      const path = `users/${user.uid}`;
+      const docRef = doc(db, 'users', user.uid);
+      setCloudSyncStatus('syncing');
+      setCloudSyncError(null);
+      try {
+        const snap = await getDoc(docRef);
+        if (snap.exists()) {
+          hasCloudDocRef.current = true;
+          const data = snap.data() as {
+            profiles?: Partial<PlayerProfile>[];
+            activeProfileId?: string;
+            uiLanguage?: UiLanguage;
+            presets?: CharacterPreset[];
+          };
+          const cloudProfiles = Array.isArray(data.profiles)
+            ? data.profiles.slice(0, MAX_PROFILES).map(normalizeProfile)
+            : [];
+
+          if (cloudProfiles.length > 0) {
+            const currentLocal = stateRef.current;
+            const finalProfiles = overwriteLocal
+              ? cloudProfiles
+              : mergeProfileLists(currentLocal.profiles, cloudProfiles);
+            const finalActiveId = finalProfiles.some((p) => p.id === data.activeProfileId)
+              ? (data.activeProfileId as string)
+              : finalProfiles.some((p) => p.id === currentLocal.activeProfileId)
+              ? currentLocal.activeProfileId
+              : finalProfiles[0].id;
+            const finalPresets =
+              Array.isArray(data.presets) && data.presets.length > 0
+                ? data.presets.slice(0, 5)
+                : currentLocal.presets;
+            const nextState: PersistedState = {
+              profiles: finalProfiles,
+              activeProfileId: finalActiveId,
+              uiLanguage: data.uiLanguage === 'en' ? 'en' : currentLocal.uiLanguage,
+              presets: finalPresets,
+            };
+            lastPushedDigestRef.current = JSON.stringify({
+              profiles: nextState.profiles,
+              activeProfileId: nextState.activeProfileId,
+              uiLanguage: nextState.uiLanguage,
+              presets: nextState.presets,
+            });
+            setState(nextState);
+          }
+          hydratedUidRef.current = user.uid;
+          setCloudSyncStatus('synced');
+          setLastSyncedAt(new Date().toISOString());
+          return {
+            ok: true,
+            message:
+              stateRef.current.uiLanguage === 'th'
+                ? 'ซิงค์ข้อมูลจากคลาวด์ Firebase เรียบร้อย'
+                : 'Synced progress from Firebase cloud!',
+          };
+        } else {
+          hasCloudDocRef.current = false;
+          hydratedUidRef.current = user.uid;
+          return await writeCloudSave(user, stateRef.current);
+        }
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.GET, path);
+        } catch (wrapped) {
+          const msg = formatCloudErrorText(wrapped, stateRef.current.uiLanguage);
+          setCloudSyncStatus('error');
+          setCloudSyncError(msg);
+          return { ok: false, message: msg };
+        }
+        return { ok: false, message: 'Cloud read failed.' };
+      }
+    },
+    [formatCloudErrorText, writeCloudSave]
+  );
+
+  // Subscribe to Firebase Authentication state
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCloudUser(user);
+      setAuthReady(true);
+      if (user) {
+        void hydrateFromCloud(user, false);
+      } else {
+        hydratedUidRef.current = null;
+        hasCloudDocRef.current = false;
+        lastPushedDigestRef.current = '';
+        setCloudSyncStatus('idle');
+        setCloudSyncError(null);
+      }
+    });
+    return unsubscribe;
+  }, [hydrateFromCloud]);
+
+  // Debounced automatic Cloud Firestore persistence whenever state changes while signed in
+  useEffect(() => {
+    if (!authReady || !cloudUser || hydratedUidRef.current !== cloudUser.uid) return;
+    const digest = JSON.stringify({
+      profiles: state.profiles,
+      activeProfileId: state.activeProfileId,
+      uiLanguage: state.uiLanguage,
+      presets: state.presets,
+    });
+    if (digest === lastPushedDigestRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      void writeCloudSave(cloudUser, stateRef.current);
+    }, 1600);
+    return () => window.clearTimeout(timer);
+  }, [authReady, cloudUser, state, writeCloudSave]);
 
   const activeProfile = useMemo(() => {
     return state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0];
@@ -485,6 +775,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           if (!nextSrs[w]) nextSrs[w] = createInitialSrsCard(w);
         }
         const streak = computeNextStreak(p.lastStudyDate, p.streakDays);
+        const logEntry: StudyActivityEntry = {
+          id: `log-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          kind: 'quest',
+          titleTh: `ผ่านภารกิจ ${questId}`,
+          titleEn: `Completed ${questId}`,
+          expEarned: earnedExp,
+          coinsEarned: earnedCoins,
+        };
         return {
           ...p,
           level: nextLevel,
@@ -494,6 +793,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           completedQuests: nextCompleted,
           learnedWords: mergedWords,
           srsProgress: nextSrs,
+          studyLog: [logEntry, ...(p.studyLog || [])].slice(0, 40),
           streakDays: streak.streakDays,
           lastStudyDate: streak.lastStudyDate,
           lastPlayedLabel: 'วันนี้',
@@ -531,6 +831,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           if (!nextSrs[w]) nextSrs[w] = createInitialSrsCard(w);
         }
         const streak = computeNextStreak(p.lastStudyDate, p.streakDays);
+        const logEntry: StudyActivityEntry = {
+          id: `log-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          kind: 'roleplay',
+          titleTh: `บทบาทสมมติ: ${scenarioId}`,
+          titleEn: `Roleplay: ${scenarioId}`,
+          expEarned: earnedExp,
+          coinsEarned: earnedCoins,
+        };
         return {
           ...p,
           level: nextLevel,
@@ -540,6 +849,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           completedRoleplays: nextRoleplays,
           learnedWords: mergedWords,
           srsProgress: nextSrs,
+          studyLog: [logEntry, ...(p.studyLog || [])].slice(0, 40),
           streakDays: streak.streakDays,
           lastStudyDate: streak.lastStudyDate,
           lastPlayedLabel: 'วันนี้',
@@ -573,6 +883,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           p.expToNext,
           rewardExp
         );
+        const logEntry: StudyActivityEntry = {
+          id: `log-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          kind: 'prop',
+          titleTh: `ค้นพบคำศัพท์ในเมือง: ${wordEn}`,
+          titleEn: `Discovered prop: ${wordEn}`,
+          expEarned: rewardExp,
+          coinsEarned: rewardCoins,
+        };
         return {
           ...p,
           level: nextLevel,
@@ -581,6 +900,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           coins: p.coins + rewardCoins,
           discoveredProps: [...p.discoveredProps, propId],
           learnedWords: mergedWords,
+          studyLog: [logEntry, ...(p.studyLog || [])].slice(0, 40),
           lastPlayedLabel: 'วันนี้',
           summaryText: `ผ่านภารกิจ ${p.completedQuests.length} บท • คำศัพท์ ${mergedWords.length} คำ`,
         };
@@ -641,6 +961,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         const streak = computeNextStreak(p.lastStudyDate, p.streakDays);
         const nextMasteryStatus: 'learning' | 'mastered' =
           card.intervalDays >= 3 ? 'mastered' : 'learning';
+        const logEntry: StudyActivityEntry = {
+          id: `log-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          kind: 'srs',
+          titleTh: `ทบทวนคำศัพท์ SRS: ${word}`,
+          titleEn: `SRS review: ${word}`,
+          expEarned: rewardExp,
+          coinsEarned: rewardCoins,
+        };
         return {
           ...p,
           level: nextLevel,
@@ -656,6 +985,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
             ...p.flashcardMastery,
             [word]: nextMasteryStatus,
           },
+          studyLog: [logEntry, ...(p.studyLog || [])].slice(0, 40),
           streakDays: streak.streakDays,
           lastStudyDate: streak.lastStudyDate,
           lastPlayedLabel: 'วันนี้',
@@ -663,6 +993,80 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       }),
     }));
     return updated;
+  };
+
+  const recordRocketRun: GameContextValue['recordRocketRun'] = (
+    run,
+    blastedWords,
+    rewardExp,
+    rewardCoins
+  ) => {
+    const fullRun: RocketRunRecord = {
+      ...run,
+      id: `rocket-${Date.now()}`,
+      playedAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      profiles: prev.profiles.map((p) => {
+        if (p.id !== prev.activeProfileId) return p;
+        const { nextLevel, nextExp, nextCap } = applyExpAndLevel(
+          p.level,
+          p.exp,
+          p.expToNext,
+          rewardExp
+        );
+        const streak = computeNextStreak(p.lastStudyDate, p.streakDays);
+        const allNewWords = Array.from(new Set([...blastedWords, ...run.reviewWords]));
+        const mergedWords = Array.from(new Set([...p.learnedWords, ...allNewWords]));
+        const nextSrs = { ...p.srsProgress };
+        const nextMastery = { ...p.flashcardMastery };
+        for (const w of allNewWords) {
+          if (!nextSrs[w]) nextSrs[w] = createInitialSrsCard(w);
+        }
+        for (const rw of run.reviewWords) {
+          nextMastery[rw] = 'learning';
+        }
+        const prevStats = p.rocketStats || DEFAULT_ROCKET_STATS;
+        const weakWordsMerged = Array.from(
+          new Set([...run.reviewWords, ...prevStats.weakWords])
+        ).slice(0, 30);
+        const logEntry: StudyActivityEntry = {
+          id: `log-${Date.now()}`,
+          timestamp: fullRun.playedAt,
+          kind: 'rocket',
+          titleTh: `จรวดคำศัพท์: ยิง ${run.wordsBlasted} คำ (${run.wpm} WPM)`,
+          titleEn: `Rocket Blaster: ${run.wordsBlasted} words (${run.wpm} WPM)`,
+          expEarned: rewardExp,
+          coinsEarned: rewardCoins,
+        };
+        return {
+          ...p,
+          level: nextLevel,
+          exp: nextExp,
+          expToNext: nextCap,
+          coins: p.coins + rewardCoins,
+          learnedWords: mergedWords,
+          srsProgress: nextSrs,
+          flashcardMastery: nextMastery,
+          rocketStats: {
+            highScore: Math.max(prevStats.highScore, run.score),
+            bestWpm: Math.max(prevStats.bestWpm, run.wpm),
+            bestAccuracy: Math.max(prevStats.bestAccuracy, run.accuracyPct),
+            bestCombo: Math.max(prevStats.bestCombo, run.maxCombo),
+            totalRuns: prevStats.totalRuns + 1,
+            totalBlasted: prevStats.totalBlasted + run.wordsBlasted,
+            recentRuns: [fullRun, ...prevStats.recentRuns].slice(0, 15),
+            weakWords: weakWordsMerged,
+          },
+          studyLog: [logEntry, ...(p.studyLog || [])].slice(0, 40),
+          streakDays: streak.streakDays,
+          lastStudyDate: streak.lastStudyDate,
+          lastPlayedLabel: 'วันนี้',
+          summaryText: `ผ่านภารกิจ ${p.completedQuests.length} บท • คำศัพท์ ${mergedWords.length} คำ`,
+        };
+      }),
+    }));
   };
 
   const purchaseShopItem = (item: ShopItemDefinition): { ok: boolean; message: string } => {
@@ -777,6 +1181,112 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const exportSyncCode = () => {
+    const json = exportSavesJson();
+    try {
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      bytes.forEach((b) => {
+        bin += String.fromCharCode(b);
+      });
+      return `LQ2:${btoa(bin)}`;
+    } catch {
+      return json;
+    }
+  };
+
+  const importSyncCode = (rawCode: string) => {
+    const trimmed = rawCode.trim();
+    if (!trimmed) {
+      return {
+        ok: false,
+        message: state.uiLanguage === 'th' ? 'กรุณาวางโค้ดซิงค์ก่อนนำเข้า' : 'Please paste a sync code.',
+      };
+    }
+    try {
+      let jsonText = trimmed;
+      if (trimmed.startsWith('LQ2:')) {
+        const b64 = trimmed.slice(4);
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        jsonText = new TextDecoder().decode(bytes);
+      }
+      return importSavesJson(jsonText);
+    } catch {
+      return {
+        ok: false,
+        message:
+          state.uiLanguage === 'th'
+            ? 'โค้ดซิงค์ไม่ถูกต้องหรือคัดลอกมาไม่ครบ'
+            : 'Invalid or incomplete sync code.',
+      };
+    }
+  };
+
+  const signInWithGoogle = async (): Promise<{ ok: boolean; message: string }> => {
+    const isTh = stateRef.current.uiLanguage === 'th';
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      const user = cred.user;
+      const syncRes = await hydrateFromCloud(user, false);
+      return {
+        ok: true,
+        message: syncRes.ok
+          ? isTh
+            ? `เข้าสู่ระบบด้วย ${user.displayName || user.email} และซิงค์ข้อมูลแล้ว`
+            : `Signed in as ${user.displayName || user.email} and synced!`
+          : syncRes.message,
+      };
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return {
+          ok: false,
+          message: isTh ? 'ยกเลิกการเข้าสู่ระบบด้วย Google' : 'Google sign-in cancelled.',
+        };
+      }
+      const msg = formatCloudErrorText(err, stateRef.current.uiLanguage);
+      setCloudSyncError(msg);
+      return { ok: false, message: msg };
+    }
+  };
+
+  const signOutCloud = async () => {
+    await signOut(auth);
+    hydratedUidRef.current = null;
+    hasCloudDocRef.current = false;
+    lastPushedDigestRef.current = '';
+    setCloudSyncStatus('idle');
+    setCloudSyncError(null);
+  };
+
+  const pushSaveToCloud = async (): Promise<{ ok: boolean; message: string }> => {
+    if (!cloudUser) {
+      return {
+        ok: false,
+        message:
+          stateRef.current.uiLanguage === 'th'
+            ? 'กรุณาเข้าสู่ระบบด้วย Google ก่อนบันทึกขึ้นคลาวด์'
+            : 'Please sign in with Google first.',
+      };
+    }
+    return writeCloudSave(cloudUser, stateRef.current);
+  };
+
+  const pullSaveFromCloud = async (): Promise<{ ok: boolean; message: string }> => {
+    if (!cloudUser) {
+      return {
+        ok: false,
+        message:
+          stateRef.current.uiLanguage === 'th'
+            ? 'กรุณาเข้าสู่ระบบด้วย Google ก่อนโหลดข้อมูลจากคลาวด์'
+            : 'Please sign in with Google first.',
+      };
+    }
+    return hydrateFromCloud(cloudUser, true);
+  };
+
   return (
     <GameContext.Provider
       value={{
@@ -801,6 +1311,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         discoverWorldProp,
         setFlashcardMastery,
         reviewSrsWord,
+        recordRocketRun,
         purchaseShopItem,
         uiLanguage: state.uiLanguage,
         setUiLanguage,
@@ -808,6 +1319,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         savePreset,
         exportSavesJson,
         importSavesJson,
+        exportSyncCode,
+        importSyncCode,
+        cloudUser,
+        authReady,
+        cloudSyncStatus,
+        cloudSyncError,
+        lastSyncedAt,
+        signInWithGoogle,
+        signOutCloud,
+        pushSaveToCloud,
+        pullSaveFromCloud,
         toastMessage,
         showToast,
         maxProfiles: MAX_PROFILES,

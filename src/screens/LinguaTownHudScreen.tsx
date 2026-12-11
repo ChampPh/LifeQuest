@@ -9,8 +9,10 @@ import {
 } from '../components/LinguaTownCanvas';
 import { PropInspectCard } from '../components/PropInspectCard';
 import { QuestModal } from '../components/QuestModal';
+import { RocketWordBlasterModal } from '../components/RocketWordBlasterModal';
 import { SafeImage } from '../components/SafeImage';
 import { ShopModal } from '../components/ShopModal';
+import { StudyHistoryModal, type StudyHistoryTab } from '../components/StudyHistoryModal';
 import { useGame } from '../context/GameContext';
 import { LINGUA_QUESTS, TOWN_ZONES, WORLD_PROPS } from '../data/curriculum';
 import { UI_COPY } from '../data/translations';
@@ -36,6 +38,8 @@ export function LinguaTownHudScreen() {
     updateUiScale,
     updateGraphicsQuality,
     setEditingProfileId,
+    cloudUser,
+    cloudSyncStatus,
     showToast,
   } = useGame();
   const copy = UI_COPY[uiLanguage];
@@ -49,6 +53,7 @@ export function LinguaTownHudScreen() {
     zoneNameTh: 'จัตุรัสกลางเมือง',
     nearestNpc: null,
     nearestProp: null,
+    nearLaunchPad: false,
     statusAction: 'idle',
     effectiveDayPhase: 'morning',
     activeQualityTier: 'high',
@@ -64,6 +69,9 @@ export function LinguaTownHudScreen() {
   const [backpackTab, setBackpackTab] = useState<BackpackTab>('atlas');
   const [fullMapOpen, setFullMapOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  const [rocketOpen, setRocketOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyTab, setHistoryTab] = useState<StudyHistoryTab>('overview');
   const [pauseOpen, setPauseOpen] = useState(false);
   const [settingsMode, setSettingsMode] = useState<'accessibility' | 'settings' | null>(null);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
@@ -88,6 +96,16 @@ export function LinguaTownHudScreen() {
     setInspectedProp(null);
     setPauseOpen(false);
     setActiveQuest(found);
+  }, []);
+
+  const handleOpenRocket = useCallback(() => {
+    setActiveQuest(null);
+    setInspectedProp(null);
+    setPauseOpen(false);
+    setFullMapOpen(false);
+    setBackpackOpen(false);
+    setHistoryOpen(false);
+    setRocketOpen(true);
   }, []);
 
   const handleInspectProp = useCallback(
@@ -116,7 +134,9 @@ export function LinguaTownHudScreen() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (rocketOpen) return;
         if (settingsMode) setSettingsMode(null);
+        else if (historyOpen) setHistoryOpen(false);
         else if (activeQuest) setActiveQuest(null);
         else if (inspectedProp) setInspectedProp(null);
         else if (fullMapOpen) setFullMapOpen(false);
@@ -127,7 +147,7 @@ export function LinguaTownHudScreen() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [settingsMode, activeQuest, inspectedProp, fullMapOpen, shopOpen, backpackOpen]);
+  }, [rocketOpen, historyOpen, settingsMode, activeQuest, inspectedProp, fullMapOpen, shopOpen, backpackOpen]);
 
   const handleWorldUpdate = useCallback((next: PlayerWorldState) => {
     setWorldState(next);
@@ -245,7 +265,9 @@ export function LinguaTownHudScreen() {
   };
 
   const handleTriggerPrimaryContext = () => {
-    if (worldState.nearestProp && !worldState.nearestNpc) {
+    if (!worldState.nearestNpc && worldState.nearLaunchPad) {
+      handleOpenRocket();
+    } else if (worldState.nearestProp && !worldState.nearestNpc) {
       handleInspectProp(worldState.nearestProp);
     } else {
       handleOpenNpc(promptNpcId);
@@ -261,9 +283,11 @@ export function LinguaTownHudScreen() {
         atmosphere={activeProfile.worldAtmosphere}
         graphicsQuality={activeProfile.graphicsQuality}
         discoveredProps={activeProfile.discoveredProps}
+        paused={rocketOpen}
         onWorldUpdate={handleWorldUpdate}
         onInteractNpc={handleOpenNpc}
         onInspectProp={handleInspectProp}
+        onLaunchRocket={handleOpenRocket}
         controlsApiRef={controlsApiRef}
       />
 
@@ -586,7 +610,25 @@ export function LinguaTownHudScreen() {
           <span className="font-label text-label-sm">{statusText}</span>
         </div>
 
-        {!worldState.nearestNpc && worldState.nearestProp ? (
+        {!worldState.nearestNpc && worldState.nearLaunchPad ? (
+          <button
+            type="button"
+            onClick={handleOpenRocket}
+            className="pointer-events-auto inline-flex items-center gap-2.5 min-h-12 px-5 py-2.5 rounded-full bg-slate-900 text-white border-2 border-cyan-400 shadow-xl hover:brightness-110 cursor-pointer"
+          >
+            <span className="px-2.5 py-0.5 rounded-md bg-cyan-400 text-slate-950 font-accent text-label-lg">
+              E
+            </span>
+            <span className="material-symbols-outlined text-title-lg text-cyan-300" aria-hidden="true">
+              rocket_launch
+            </span>
+            <span className="font-headline text-label-lg">
+              {isTh
+                ? 'ขึ้นฐานปล่อยจรวดคำศัพท์ (Rocket Word Blaster)'
+                : 'Launch Rocket Word Blaster'}
+            </span>
+          </button>
+        ) : !worldState.nearestNpc && worldState.nearestProp ? (
           <button
             type="button"
             onClick={() => handleInspectProp(worldState.nearestProp!)}
@@ -743,6 +785,22 @@ export function LinguaTownHudScreen() {
             <button
               type="button"
               onClick={() => {
+                setHistoryTab('overview');
+                setHistoryOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 min-h-9 px-3 py-1.5 rounded-full glass-hud text-on-surface hover:brightness-105 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[17px] text-primary" aria-hidden="true">
+                {cloudUser ? 'cloud_done' : 'insights'}
+              </span>
+              <span className="font-label text-[12px]">
+                {isTh ? 'ประวัติเรียน' : 'History'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setBackpackTab('atlas');
                 setBackpackOpen(true);
               }}
@@ -752,7 +810,20 @@ export function LinguaTownHudScreen() {
                 menu_book
               </span>
               <span className="font-headline text-label-sm">
-                {isTh ? 'คลังคำ 100+' : '100+ Words'}
+                {isTh ? 'คลังคำ 400+' : '400+ Words'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenRocket}
+              className="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-full bg-slate-900 text-white border border-cyan-400 shadow-lg hover:brightness-110 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[19px] text-cyan-300" aria-hidden="true">
+                rocket_launch
+              </span>
+              <span className="font-headline text-label-sm">
+                {isTh ? 'จรวดคำศัพท์' : 'Rocket Blaster'}
               </span>
             </button>
 
@@ -918,6 +989,32 @@ export function LinguaTownHudScreen() {
                   type="button"
                   onClick={() => {
                     setMobileToolsOpen(false);
+                    setHistoryOpen(true);
+                  }}
+                  aria-label={isTh ? 'ประวัติเรียนและซิงค์' : 'Study History & Sync'}
+                  className="w-9 h-9 rounded-full bg-white/85 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+                    insights
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    handleOpenRocket();
+                  }}
+                  aria-label={isTh ? 'จรวดยิงคำศัพท์' : 'Rocket Word Blaster'}
+                  className="w-9 h-9 rounded-full bg-slate-900 text-cyan-300 border border-cyan-400 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    rocket_launch
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
                     setBackpackTab('travel');
                     setBackpackOpen(true);
                   }}
@@ -931,26 +1028,40 @@ export function LinguaTownHudScreen() {
               </div>
             )}
 
-            {/* Contextual Primary Action Button (Talk / Inspect) */}
+            {/* Contextual Primary Action Button (Launch Pad / Inspect / Talk) */}
             <button
               type="button"
               onClick={handleTriggerPrimaryContext}
               className={`min-h-11 px-4 py-2 rounded-full shadow-xl inline-flex items-center gap-2 font-headline text-label-sm cursor-pointer active:scale-95 transition-transform ${
-                worldState.nearestProp && !worldState.nearestNpc
+                !worldState.nearestNpc && worldState.nearLaunchPad
+                  ? 'bg-slate-900 text-white border-2 border-cyan-400'
+                  : worldState.nearestProp && !worldState.nearestNpc
                   ? 'bg-secondary text-on-secondary'
                   : 'glass-hud text-on-surface border-2 border-primary'
               }`}
             >
               <span
                 className={`material-symbols-outlined text-title-md ${
-                  worldState.nearestProp && !worldState.nearestNpc ? '' : 'text-primary'
+                  !worldState.nearestNpc && worldState.nearLaunchPad
+                    ? 'text-cyan-300'
+                    : worldState.nearestProp && !worldState.nearestNpc
+                    ? ''
+                    : 'text-primary'
                 }`}
                 aria-hidden="true"
               >
-                {worldState.nearestProp && !worldState.nearestNpc ? 'search' : 'chat'}
+                {!worldState.nearestNpc && worldState.nearLaunchPad
+                  ? 'rocket_launch'
+                  : worldState.nearestProp && !worldState.nearestNpc
+                  ? 'search'
+                  : 'chat'}
               </span>
               <span className="max-w-[165px] truncate">
-                {worldState.nearestProp && !worldState.nearestNpc
+                {!worldState.nearestNpc && worldState.nearLaunchPad
+                  ? isTh
+                    ? 'ปล่อยจรวดคำศัพท์'
+                    : 'Launch Rocket'
+                  : worldState.nearestProp && !worldState.nearestNpc
                   ? isTh
                     ? `สำรวจ ${worldState.nearestProp.wordEn}`
                     : `Inspect ${worldState.nearestProp.wordEn}`
@@ -1143,6 +1254,30 @@ export function LinguaTownHudScreen() {
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
+                onClick={handleOpenRocket}
+                className="min-h-10 px-3 rounded-2xl bg-slate-900 text-white border border-cyan-400/50 font-headline text-label-sm flex items-center justify-center gap-1.5 hover:brightness-110 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px] text-cyan-300" aria-hidden="true">
+                  rocket_launch
+                </span>
+                {isTh ? 'จรวดคำศัพท์' : 'Rocket Blaster'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPauseOpen(false);
+                  setHistoryTab('overview');
+                  setHistoryOpen(true);
+                }}
+                className="min-h-10 px-3 rounded-2xl glass-card-soft font-headline text-label-sm text-primary flex items-center justify-center gap-1.5 hover:brightness-105 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  insights
+                </span>
+                {isTh ? 'ประวัติ & ซิงค์' : 'History & Sync'}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setPauseOpen(false);
                   setFullMapOpen(true);
@@ -1166,7 +1301,7 @@ export function LinguaTownHudScreen() {
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   menu_book
                 </span>
-                {isTh ? 'คลังคำ 100+' : '100+ Words'}
+                {isTh ? 'คลังคำ 400+' : '400+ Words'}
               </button>
             </div>
 
@@ -1197,6 +1332,42 @@ export function LinguaTownHudScreen() {
                 person_add
               </span>
               {isTh ? 'สร้างบัญชีผู้เล่นใหม่' : 'Create New Account'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setPauseOpen(false);
+                setHistoryTab('sync');
+                setHistoryOpen(true);
+              }}
+              className="w-full min-h-10 px-4 rounded-2xl glass-card-soft font-headline text-label-sm text-on-surface flex items-center justify-between gap-2 hover:brightness-105 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-3 min-w-0">
+                <span className="material-symbols-outlined text-title-md text-primary shrink-0" aria-hidden="true">
+                  {cloudUser ? 'cloud_done' : 'cloud_upload'}
+                </span>
+                <span className="truncate">
+                  {cloudUser
+                    ? `${cloudUser.displayName || cloudUser.email}`
+                    : isTh
+                    ? 'เข้าสู่ระบบ Google (ซิงค์คลาวด์)'
+                    : 'Google Cloud Sign-In'}
+                </span>
+              </span>
+              <span className="font-accent text-[11px] text-primary shrink-0">
+                {cloudUser
+                  ? cloudSyncStatus === 'syncing'
+                    ? isTh
+                      ? 'กำลังซิงค์'
+                      : 'Syncing'
+                    : isTh
+                    ? 'ซิงค์แล้ว'
+                    : 'Synced'
+                  : isTh
+                  ? 'เชื่อมต่อ'
+                  : 'Connect'}
+              </span>
             </button>
 
             <button
@@ -1298,6 +1469,24 @@ export function LinguaTownHudScreen() {
         isOpen={settingsMode !== null}
         mode={settingsMode || 'settings'}
         onClose={() => setSettingsMode(null)}
+      />
+
+      {/* Study History, Weak Words & Cross-Device Sync Modal */}
+      <StudyHistoryModal
+        isOpen={historyOpen}
+        initialTab={historyTab}
+        onClose={() => setHistoryOpen(false)}
+        onOpenFlashcards={() => {
+          setBackpackTab('flashcards');
+          setBackpackOpen(true);
+        }}
+        onOpenRocket={handleOpenRocket}
+      />
+
+      {/* 3D Arcade Mini-Game: Rocket Word Blaster */}
+      <RocketWordBlasterModal
+        isOpen={rocketOpen}
+        onClose={() => setRocketOpen(false)}
       />
     </main>
   );

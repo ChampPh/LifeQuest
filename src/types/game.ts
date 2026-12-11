@@ -137,6 +137,63 @@ export interface VocabAtlasEntry {
   exampleTh: string;
 }
 
+export type RocketDifficultyId = 'easy' | 'medium' | 'hard';
+
+export type RocketCategoryId =
+  | 'all'
+  | 'animals'
+  | 'food'
+  | 'travel'
+  | 'emotions'
+  | 'science'
+  | 'daily'
+  | 'school'
+  | 'nature';
+
+export interface RocketWordEntry {
+  word: string;
+  category: Exclude<RocketCategoryId, 'all'>;
+  difficulty: RocketDifficultyId;
+  cefrLevel: CefrLevel;
+  th: string;
+  karaokeTh: string;
+}
+
+export interface RocketRunRecord {
+  id: string;
+  playedAt: string;
+  category: RocketCategoryId;
+  difficulty: RocketDifficultyId;
+  chillMode: boolean;
+  score: number;
+  wordsBlasted: number;
+  wpm: number;
+  accuracyPct: number;
+  maxCombo: number;
+  reviewWords: string[];
+}
+
+export interface RocketStats {
+  highScore: number;
+  bestWpm: number;
+  bestAccuracy: number;
+  bestCombo: number;
+  totalRuns: number;
+  totalBlasted: number;
+  recentRuns: RocketRunRecord[];
+  weakWords: string[];
+}
+
+export interface StudyActivityEntry {
+  id: string;
+  timestamp: string;
+  kind: 'quest' | 'roleplay' | 'srs' | 'rocket' | 'prop';
+  titleTh: string;
+  titleEn: string;
+  expEarned: number;
+  coinsEarned: number;
+}
+
 export interface PlayerProfile {
   id: string;
   nickname: string;
@@ -163,6 +220,8 @@ export interface PlayerProfile {
   discoveredProps: string[];
   flashcardMastery: Record<string, 'learning' | 'mastered'>;
   srsProgress: Record<string, SrsCardProgress>;
+  rocketStats: RocketStats;
+  studyLog: StudyActivityEntry[];
   streakDays: number;
   lastStudyDate: string;
   audioPreferences: AudioPreferences;

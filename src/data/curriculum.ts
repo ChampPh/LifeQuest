@@ -11,6 +11,18 @@ import {
   STARTER_UNLOCKED_ITEMS,
   STITCH_IMAGES,
 } from './assets';
+import { ROCKET_VOCAB_BANK } from './rocketVocab';
+
+export const DEFAULT_ROCKET_STATS = {
+  highScore: 0,
+  bestWpm: 0,
+  bestAccuracy: 0,
+  bestCombo: 0,
+  totalRuns: 0,
+  totalBlasted: 0,
+  recentRuns: [],
+  weakWords: [],
+};
 
 export const TOWN_ZONES: TownZoneDefinition[] = [
   {
@@ -545,6 +557,8 @@ export const STARTER_PROFILES: PlayerProfile[] = [
       'Good morning': 'mastered',
     },
     srsProgress: {},
+    rocketStats: { ...DEFAULT_ROCKET_STATS },
+    studyLog: [],
     streakDays: 2,
     lastStudyDate: '',
     audioPreferences: { ...DEFAULT_AUDIO_PREFERENCES },
@@ -604,6 +618,8 @@ export const STARTER_PROFILES: PlayerProfile[] = [
       Coffee: 'mastered',
     },
     srsProgress: {},
+    rocketStats: { ...DEFAULT_ROCKET_STATS },
+    studyLog: [],
     streakDays: 4,
     lastStudyDate: '',
     audioPreferences: { ...DEFAULT_AUDIO_PREFERENCES },
@@ -656,6 +672,8 @@ export const STARTER_PROFILES: PlayerProfile[] = [
     discoveredProps: [],
     flashcardMastery: {},
     srsProgress: {},
+    rocketStats: { ...DEFAULT_ROCKET_STATS },
+    studyLog: [],
     streakDays: 1,
     lastStudyDate: '',
     audioPreferences: { ...DEFAULT_AUDIO_PREFERENCES, rate: 0.7 },
@@ -664,6 +682,19 @@ export const STARTER_PROFILES: PlayerProfile[] = [
     lastPlayedLabel: '5 วันที่แล้ว',
   },
 ];
+
+// Enrich VOCAB_DICTIONARY with all 430+ Rocket Blaster vocabulary entries for SRS & Wordbook lookup
+for (const rv of ROCKET_VOCAB_BANK) {
+  if (!VOCAB_DICTIONARY[rv.word]) {
+    VOCAB_DICTIONARY[rv.word] = {
+      th: rv.th,
+      phonetic: `/${rv.word}/`,
+      karaokeTh: rv.karaokeTh,
+      exampleEn: `Type "${rv.word}" to launch your Rocket Word Blaster!`,
+      exampleTh: `พิมพ์คำว่า "${rv.word}" (${rv.th}) เพื่อยิงจรวดทำลายเป้าหมาย`,
+    };
+  }
+}
 
 export const LINGUA_QUESTS: QuestDefinition[] = [
   {
