@@ -5,11 +5,14 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
+  const isGitHubPages =
+    command === 'build' && process.env.GITHUB_ACTIONS === 'true';
+
   return {
-    // GitHub Pages deployment configuration
+    // GitHub Pages deployment configuration (used only in GitHub Actions builds)
     // Repository: ChampPh/LifeQuest
-    base: '/LifeQuest/',
+    base: isGitHubPages ? '/LifeQuest/' : '/',
 
     plugins: [
       react(),
@@ -47,6 +50,8 @@ export default defineConfig(() => {
     },
 
     server: {
+      allowedHosts: true,
+
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent
       // flickering during agent edits.
