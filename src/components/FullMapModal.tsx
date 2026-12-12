@@ -177,7 +177,57 @@ export function FullMapModal({
                 {isTh ? 'ฐานปล่อยจรวด' : 'Launch Pad'}
               </span>
               <span className="font-accent text-[10px] text-cyan-300 block whitespace-nowrap">
-                {isTh ? 'มินิเกมอวกาศ' : 'Rocket Blaster'}
+                {isTh ? 'เกมพิมพ์อวกาศ' : 'Rocket Blaster'}
+              </span>
+            </div>
+          </button>
+
+          {/* Acoustic Voice Rocket Launch Pad Fast-Travel Pin */}
+          <button
+            type="button"
+            onClick={() => {
+              onFastTravel(-12.6, -16.5, isTh ? 'แท่นจรวดพลังเสียง' : 'Voice Rocket Pad');
+              onClose();
+            }}
+            style={{ left: '24.6%', top: '17.0%' }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-2xl bg-slate-900 text-white border-2 border-emerald-400 shadow-lg hover:scale-105 transition-transform flex items-center gap-1.5 cursor-pointer"
+          >
+            <div className="w-7 h-7 rounded-full bg-emerald-500/25 text-emerald-300 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                graphic_eq
+              </span>
+            </div>
+            <div className="text-left leading-tight">
+              <span className="font-title text-[12px] text-white block whitespace-nowrap">
+                {isTh ? 'แท่นจรวดพลังเสียง' : 'Voice Pad'}
+              </span>
+              <span className="font-accent text-[10px] text-emerald-300 block whitespace-nowrap">
+                {isTh ? 'เกมพูดผ่านด่าน' : 'Voice Rocket'}
+              </span>
+            </div>
+          </button>
+
+          {/* Zombie Defense Outpost Fast-Travel Pin */}
+          <button
+            type="button"
+            onClick={() => {
+              onFastTravel(0, 18.8, isTh ? 'ด่านต้านซอมบี้คำศัพท์' : 'Zombie Outpost');
+              onClose();
+            }}
+            style={{ left: '50.0%', top: '89.0%' }}
+            className="absolute -translate-x-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-2xl bg-slate-900 text-white border-2 border-lime-400 shadow-lg hover:scale-105 transition-transform flex items-center gap-1.5 cursor-pointer"
+          >
+            <div className="w-7 h-7 rounded-full bg-lime-500/25 text-lime-300 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                security
+              </span>
+            </div>
+            <div className="text-left leading-tight">
+              <span className="font-title text-[12px] text-white block whitespace-nowrap">
+                {isTh ? 'ด่านต้านซอมบี้' : 'Zombie Gate'}
+              </span>
+              <span className="font-accent text-[10px] text-lime-300 block whitespace-nowrap">
+                {isTh ? 'พิมพ์/พูดกำจัดซอมบี้' : 'Zombie Defense'}
               </span>
             </div>
           </button>

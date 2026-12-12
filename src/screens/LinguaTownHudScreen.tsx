@@ -13,6 +13,8 @@ import { RocketWordBlasterModal } from '../components/RocketWordBlasterModal';
 import { SafeImage } from '../components/SafeImage';
 import { ShopModal } from '../components/ShopModal';
 import { StudyHistoryModal, type StudyHistoryTab } from '../components/StudyHistoryModal';
+import { VoiceRocketModal } from '../components/VoiceRocketModal';
+import { ZombieDefenseModal } from '../components/ZombieDefenseModal';
 import { useGame } from '../context/GameContext';
 import { LINGUA_QUESTS, TOWN_ZONES, WORLD_PROPS } from '../data/curriculum';
 import { UI_COPY } from '../data/translations';
@@ -54,6 +56,8 @@ export function LinguaTownHudScreen() {
     nearestNpc: null,
     nearestProp: null,
     nearLaunchPad: false,
+    nearVoicePad: false,
+    nearZombieGate: false,
     statusAction: 'idle',
     effectiveDayPhase: 'morning',
     activeQualityTier: 'high',
@@ -70,6 +74,8 @@ export function LinguaTownHudScreen() {
   const [fullMapOpen, setFullMapOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const [rocketOpen, setRocketOpen] = useState(false);
+  const [voiceRocketOpen, setVoiceRocketOpen] = useState(false);
+  const [zombieOpen, setZombieOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyTab, setHistoryTab] = useState<StudyHistoryTab>('overview');
   const [pauseOpen, setPauseOpen] = useState(false);
@@ -105,7 +111,33 @@ export function LinguaTownHudScreen() {
     setFullMapOpen(false);
     setBackpackOpen(false);
     setHistoryOpen(false);
+    setVoiceRocketOpen(false);
+    setZombieOpen(false);
     setRocketOpen(true);
+  }, []);
+
+  const handleOpenVoiceRocket = useCallback(() => {
+    setActiveQuest(null);
+    setInspectedProp(null);
+    setPauseOpen(false);
+    setFullMapOpen(false);
+    setBackpackOpen(false);
+    setHistoryOpen(false);
+    setRocketOpen(false);
+    setZombieOpen(false);
+    setVoiceRocketOpen(true);
+  }, []);
+
+  const handleOpenZombie = useCallback(() => {
+    setActiveQuest(null);
+    setInspectedProp(null);
+    setPauseOpen(false);
+    setFullMapOpen(false);
+    setBackpackOpen(false);
+    setHistoryOpen(false);
+    setRocketOpen(false);
+    setVoiceRocketOpen(false);
+    setZombieOpen(true);
   }, []);
 
   const handleInspectProp = useCallback(
@@ -134,7 +166,7 @@ export function LinguaTownHudScreen() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (rocketOpen) return;
+        if (rocketOpen || voiceRocketOpen || zombieOpen) return;
         if (settingsMode) setSettingsMode(null);
         else if (historyOpen) setHistoryOpen(false);
         else if (activeQuest) setActiveQuest(null);
@@ -147,7 +179,7 @@ export function LinguaTownHudScreen() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [rocketOpen, historyOpen, settingsMode, activeQuest, inspectedProp, fullMapOpen, shopOpen, backpackOpen]);
+  }, [rocketOpen, voiceRocketOpen, zombieOpen, historyOpen, settingsMode, activeQuest, inspectedProp, fullMapOpen, shopOpen, backpackOpen]);
 
   const handleWorldUpdate = useCallback((next: PlayerWorldState) => {
     setWorldState(next);
@@ -265,7 +297,11 @@ export function LinguaTownHudScreen() {
   };
 
   const handleTriggerPrimaryContext = () => {
-    if (!worldState.nearestNpc && worldState.nearLaunchPad) {
+    if (!worldState.nearestNpc && worldState.nearZombieGate) {
+      handleOpenZombie();
+    } else if (!worldState.nearestNpc && worldState.nearVoicePad) {
+      handleOpenVoiceRocket();
+    } else if (!worldState.nearestNpc && worldState.nearLaunchPad) {
       handleOpenRocket();
     } else if (worldState.nearestProp && !worldState.nearestNpc) {
       handleInspectProp(worldState.nearestProp);
@@ -283,11 +319,13 @@ export function LinguaTownHudScreen() {
         atmosphere={activeProfile.worldAtmosphere}
         graphicsQuality={activeProfile.graphicsQuality}
         discoveredProps={activeProfile.discoveredProps}
-        paused={rocketOpen}
+        paused={rocketOpen || voiceRocketOpen || zombieOpen}
         onWorldUpdate={handleWorldUpdate}
         onInteractNpc={handleOpenNpc}
         onInspectProp={handleInspectProp}
         onLaunchRocket={handleOpenRocket}
+        onLaunchVoiceRocket={handleOpenVoiceRocket}
+        onLaunchZombieDefense={handleOpenZombie}
         controlsApiRef={controlsApiRef}
       />
 
@@ -521,6 +559,34 @@ export function LinguaTownHudScreen() {
                     .replace('Care ', '')}
                 </button>
               ))}
+              {/* Interactive 7-Zone Mini-Map + Launch Pads */}
+              <button
+                type="button"
+                onClick={() => controlsApiRef.current?.teleportTo(11.6, -16.8)}
+                title={isTh ? 'วาร์ปไปฐานจรวดคำศัพท์' : 'Warp to Rocket Pad'}
+                style={{ left: '73.5%', top: '16.5%' }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 px-1 py-0.5 rounded bg-slate-900 text-cyan-300 border border-cyan-400 text-[8px] font-bold shadow-sm hover:scale-105 cursor-pointer"
+              >
+                🚀
+              </button>
+              <button
+                type="button"
+                onClick={() => controlsApiRef.current?.teleportTo(-12.6, -16.5)}
+                title={isTh ? 'วาร์ปไปแท่นจรวดพลังเสียง' : 'Warp to Voice Pad'}
+                style={{ left: '24.6%', top: '17.0%' }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 px-1 py-0.5 rounded bg-slate-900 text-emerald-300 border border-emerald-400 text-[8px] font-bold shadow-sm hover:scale-105 cursor-pointer"
+              >
+                🎙️
+              </button>
+              <button
+                type="button"
+                onClick={() => controlsApiRef.current?.teleportTo(0, 18.8)}
+                title={isTh ? 'วาร์ปไปด่านต้านซอมบี้คำศัพท์' : 'Warp to Zombie Gate'}
+                style={{ left: '50.0%', top: '87.0%' }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 px-1 py-0.5 rounded bg-slate-900 text-lime-300 border border-lime-400 text-[8px] font-bold shadow-sm hover:scale-105 cursor-pointer"
+              >
+                🧟
+              </button>
               {/* Live Player Position Dot */}
               <span
                 className="absolute w-2.5 h-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-2 ring-reward-yellow transition-all duration-150 pointer-events-none"
@@ -610,7 +676,43 @@ export function LinguaTownHudScreen() {
           <span className="font-label text-label-sm">{statusText}</span>
         </div>
 
-        {!worldState.nearestNpc && worldState.nearLaunchPad ? (
+        {!worldState.nearestNpc && worldState.nearZombieGate ? (
+          <button
+            type="button"
+            onClick={handleOpenZombie}
+            className="pointer-events-auto inline-flex items-center gap-2.5 min-h-12 px-5 py-2.5 rounded-full bg-slate-900 text-white border-2 border-lime-400 shadow-xl hover:brightness-110 cursor-pointer"
+          >
+            <span className="px-2.5 py-0.5 rounded-md bg-lime-400 text-slate-950 font-accent text-label-lg">
+              E
+            </span>
+            <span className="material-symbols-outlined text-title-lg text-lime-300" aria-hidden="true">
+              security
+            </span>
+            <span className="font-headline text-label-lg">
+              {isTh
+                ? 'เข้าด่านป้อมต้านซอมบี้คำศัพท์ (Zombie Defense)'
+                : 'Enter Zombie Word Defense'}
+            </span>
+          </button>
+        ) : !worldState.nearestNpc && worldState.nearVoicePad ? (
+          <button
+            type="button"
+            onClick={handleOpenVoiceRocket}
+            className="pointer-events-auto inline-flex items-center gap-2.5 min-h-12 px-5 py-2.5 rounded-full bg-slate-900 text-white border-2 border-emerald-400 shadow-xl hover:brightness-110 cursor-pointer"
+          >
+            <span className="px-2.5 py-0.5 rounded-md bg-emerald-400 text-slate-950 font-accent text-label-lg">
+              E
+            </span>
+            <span className="material-symbols-outlined text-title-lg text-emerald-300" aria-hidden="true">
+              graphic_eq
+            </span>
+            <span className="font-headline text-label-lg">
+              {isTh
+                ? 'ขึ้นแท่นจรวดพลังเสียง (Voice Rocket)'
+                : 'Launch Voice Rocket Starfighter'}
+            </span>
+          </button>
+        ) : !worldState.nearestNpc && worldState.nearLaunchPad ? (
           <button
             type="button"
             onClick={handleOpenRocket}
@@ -829,6 +931,32 @@ export function LinguaTownHudScreen() {
 
             <button
               type="button"
+              onClick={handleOpenVoiceRocket}
+              className="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-full bg-slate-900 text-white border border-emerald-400 shadow-lg hover:brightness-110 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[19px] text-emerald-300" aria-hidden="true">
+                graphic_eq
+              </span>
+              <span className="font-headline text-label-sm">
+                {isTh ? 'จรวดพลังเสียง' : 'Voice Rocket'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenZombie}
+              className="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-full bg-slate-900 text-white border border-lime-400 shadow-lg hover:brightness-110 whitespace-nowrap cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[19px] text-lime-300" aria-hidden="true">
+                security
+              </span>
+              <span className="font-headline text-label-sm">
+                {isTh ? 'ซอมบี้คำศัพท์' : 'Zombie Defense'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => handleOpenNpc(promptNpcId)}
               className="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-full bg-secondary text-on-secondary border-b-2 border-on-secondary-container/30 shadow-lg hover:brightness-110 whitespace-nowrap cursor-pointer"
             >
@@ -903,7 +1031,7 @@ export function LinguaTownHudScreen() {
           <div className="flex flex-col items-end gap-2">
             {/* Collapsible Quick Drawer (keeps viewport airy + 100+ Vocab + Big Map) */}
             {mobileToolsOpen && (
-              <div className="flex items-center gap-1 p-1.5 rounded-full glass-hud">
+              <div className="flex flex-wrap items-center justify-end gap-1.5 p-2 rounded-3xl glass-hud max-w-[235px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -1015,6 +1143,32 @@ export function LinguaTownHudScreen() {
                   type="button"
                   onClick={() => {
                     setMobileToolsOpen(false);
+                    handleOpenVoiceRocket();
+                  }}
+                  aria-label={isTh ? 'จรวดพลังเสียง' : 'Voice Rocket'}
+                  className="w-9 h-9 rounded-full bg-slate-900 text-emerald-300 border border-emerald-400 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    graphic_eq
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    handleOpenZombie();
+                  }}
+                  aria-label={isTh ? 'ซอมบี้คำศัพท์' : 'Zombie Defense'}
+                  className="w-9 h-9 rounded-full bg-slate-900 text-lime-300 border border-lime-400 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    security
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
                     setBackpackTab('travel');
                     setBackpackOpen(true);
                   }}
@@ -1028,12 +1182,16 @@ export function LinguaTownHudScreen() {
               </div>
             )}
 
-            {/* Contextual Primary Action Button (Launch Pad / Inspect / Talk) */}
+            {/* Contextual Primary Action Button (Zombie Gate / Voice Pad / Launch Pad / Inspect / Talk) */}
             <button
               type="button"
               onClick={handleTriggerPrimaryContext}
               className={`min-h-11 px-4 py-2 rounded-full shadow-xl inline-flex items-center gap-2 font-headline text-label-sm cursor-pointer active:scale-95 transition-transform ${
-                !worldState.nearestNpc && worldState.nearLaunchPad
+                !worldState.nearestNpc && worldState.nearZombieGate
+                  ? 'bg-slate-900 text-white border-2 border-lime-400'
+                  : !worldState.nearestNpc && worldState.nearVoicePad
+                  ? 'bg-slate-900 text-white border-2 border-emerald-400'
+                  : !worldState.nearestNpc && worldState.nearLaunchPad
                   ? 'bg-slate-900 text-white border-2 border-cyan-400'
                   : worldState.nearestProp && !worldState.nearestNpc
                   ? 'bg-secondary text-on-secondary'
@@ -1042,7 +1200,11 @@ export function LinguaTownHudScreen() {
             >
               <span
                 className={`material-symbols-outlined text-title-md ${
-                  !worldState.nearestNpc && worldState.nearLaunchPad
+                  !worldState.nearestNpc && worldState.nearZombieGate
+                    ? 'text-lime-300'
+                    : !worldState.nearestNpc && worldState.nearVoicePad
+                    ? 'text-emerald-300'
+                    : !worldState.nearestNpc && worldState.nearLaunchPad
                     ? 'text-cyan-300'
                     : worldState.nearestProp && !worldState.nearestNpc
                     ? ''
@@ -1050,14 +1212,26 @@ export function LinguaTownHudScreen() {
                 }`}
                 aria-hidden="true"
               >
-                {!worldState.nearestNpc && worldState.nearLaunchPad
+                {!worldState.nearestNpc && worldState.nearZombieGate
+                  ? 'security'
+                  : !worldState.nearestNpc && worldState.nearVoicePad
+                  ? 'graphic_eq'
+                  : !worldState.nearestNpc && worldState.nearLaunchPad
                   ? 'rocket_launch'
                   : worldState.nearestProp && !worldState.nearestNpc
                   ? 'search'
                   : 'chat'}
               </span>
               <span className="max-w-[165px] truncate">
-                {!worldState.nearestNpc && worldState.nearLaunchPad
+                {!worldState.nearestNpc && worldState.nearZombieGate
+                  ? isTh
+                    ? 'ซอมบี้คำศัพท์'
+                    : 'Zombie Gate'
+                  : !worldState.nearestNpc && worldState.nearVoicePad
+                  ? isTh
+                    ? 'จรวดพลังเสียง'
+                    : 'Voice Rocket'
+                  : !worldState.nearestNpc && worldState.nearLaunchPad
                   ? isTh
                     ? 'ปล่อยจรวดคำศัพท์'
                     : 'Launch Rocket'
@@ -1261,6 +1435,26 @@ export function LinguaTownHudScreen() {
                   rocket_launch
                 </span>
                 {isTh ? 'จรวดคำศัพท์' : 'Rocket Blaster'}
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenVoiceRocket}
+                className="min-h-10 px-3 rounded-2xl bg-slate-900 text-white border border-emerald-400/50 font-headline text-label-sm flex items-center justify-center gap-1.5 hover:brightness-110 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px] text-emerald-300" aria-hidden="true">
+                  graphic_eq
+                </span>
+                {isTh ? 'จรวดพลังเสียง' : 'Voice Rocket'}
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenZombie}
+                className="min-h-10 px-3 rounded-2xl bg-slate-900 text-white border border-lime-400/50 font-headline text-label-sm flex items-center justify-center gap-1.5 hover:brightness-110 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px] text-lime-300" aria-hidden="true">
+                  security
+                </span>
+                {isTh ? 'ซอมบี้คำศัพท์' : 'Zombie Defense'}
               </button>
               <button
                 type="button"
@@ -1481,12 +1675,26 @@ export function LinguaTownHudScreen() {
           setBackpackOpen(true);
         }}
         onOpenRocket={handleOpenRocket}
+        onOpenVoiceRocket={handleOpenVoiceRocket}
+        onOpenZombie={handleOpenZombie}
       />
 
       {/* 3D Arcade Mini-Game: Rocket Word Blaster */}
       <RocketWordBlasterModal
         isOpen={rocketOpen}
         onClose={() => setRocketOpen(false)}
+      />
+
+      {/* 3D Voice Mini-Game: Voice Rocket Starfighter */}
+      <VoiceRocketModal
+        isOpen={voiceRocketOpen}
+        onClose={() => setVoiceRocketOpen(false)}
+      />
+
+      {/* 3D Survival Mini-Game: Zombie Word Defense */}
+      <ZombieDefenseModal
+        isOpen={zombieOpen}
+        onClose={() => setZombieOpen(false)}
       />
     </main>
   );

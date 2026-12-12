@@ -34,6 +34,8 @@ export interface PlayerWorldState {
   nearestNpc: NpcId | null;
   nearestProp: WorldPropDefinition | null;
   nearLaunchPad: boolean;
+  nearVoicePad: boolean;
+  nearZombieGate: boolean;
   statusAction: 'idle' | 'walk' | 'run' | 'jump';
   effectiveDayPhase: 'morning' | 'sunset' | 'night';
   activeQualityTier: 'high' | 'medium' | 'low';
@@ -59,6 +61,8 @@ interface LinguaTownCanvasProps {
   onInteractNpc: (npcId: NpcId) => void;
   onInspectProp: (prop: WorldPropDefinition) => void;
   onLaunchRocket?: () => void;
+  onLaunchVoiceRocket?: () => void;
+  onLaunchZombieDefense?: () => void;
   controlsApiRef: React.MutableRefObject<WorldControlsApi | null>;
 }
 
@@ -297,6 +301,8 @@ function resolveNearestZone(x: number, z: number) {
 }
 
 export const SPACE_LAUNCH_PAD_POS = { x: 13.2, z: -18.8 };
+export const VOICE_LAUNCH_PAD_POS = { x: -14.2, z: -18.5 };
+export const ZOMBIE_GATE_POS = { x: 0, z: 22.0 };
 
 export function LinguaTownCanvas({
   appearance,
@@ -309,6 +315,8 @@ export function LinguaTownCanvas({
   onInteractNpc,
   onInspectProp,
   onLaunchRocket,
+  onLaunchVoiceRocket,
+  onLaunchZombieDefense,
   controlsApiRef,
 }: LinguaTownCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -324,6 +332,8 @@ export function LinguaTownCanvas({
   const onInteractNpcRef = useRef(onInteractNpc);
   const onInspectPropRef = useRef(onInspectProp);
   const onLaunchRocketRef = useRef(onLaunchRocket);
+  const onLaunchVoiceRocketRef = useRef(onLaunchVoiceRocket);
+  const onLaunchZombieDefenseRef = useRef(onLaunchZombieDefense);
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const playerRigRef = useRef<CharacterRig | null>(null);
@@ -368,7 +378,9 @@ export function LinguaTownCanvas({
     onInteractNpcRef.current = onInteractNpc;
     onInspectPropRef.current = onInspectProp;
     onLaunchRocketRef.current = onLaunchRocket;
-  }, [onWorldUpdate, onInteractNpc, onInspectProp, onLaunchRocket]);
+    onLaunchVoiceRocketRef.current = onLaunchVoiceRocket;
+    onLaunchZombieDefenseRef.current = onLaunchZombieDefense;
+  }, [onWorldUpdate, onInteractNpc, onInspectProp, onLaunchRocket, onLaunchVoiceRocket, onLaunchZombieDefense]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -1426,6 +1438,208 @@ export function LinguaTownCanvas({
     launchPadGroup.add(padBase, padStep, padEnergyRing, dockedRocket, launchBeacon, launchHitBox);
     scene.add(launchPadGroup);
 
+    // --- 3D Acoustic Voice Rocket Launch Pad (Voice Rocket Starfighter Entry) ---
+    const voicePadGroup = new THREE.Group();
+    voicePadGroup.position.set(VOICE_LAUNCH_PAD_POS.x, 0, VOICE_LAUNCH_PAD_POS.z);
+
+    const voiceEmeraldGlowMat = track(
+      new THREE.MeshStandardMaterial({
+        color: '#34D399',
+        emissive: '#10B981',
+        emissiveIntensity: 0.9,
+        roughness: 0.2,
+      })
+    );
+    const voiceGoldBodyMat = track(
+      new THREE.MeshPhysicalMaterial({
+        color: '#ECFDF5',
+        roughness: 0.22,
+        metalness: 0.35,
+        clearcoat: 0.85,
+      })
+    );
+    const voiceFinMat = track(
+      new THREE.MeshStandardMaterial({
+        color: '#10B981',
+        roughness: 0.3,
+        metalness: 0.45,
+      })
+    );
+
+    const vBase = new THREE.Mesh(track(new THREE.CylinderGeometry(2.3, 2.65, 0.28, 12)), padDeckMat);
+    vBase.position.y = 0.14;
+    vBase.receiveShadow = true;
+    vBase.castShadow = !isSoftwareGl;
+
+    const vStep = new THREE.Mesh(track(new THREE.CylinderGeometry(1.65, 1.85, 0.16, 12)), padCautionMat);
+    vStep.position.y = 0.34;
+    vStep.receiveShadow = true;
+
+    const vEnergyRing = new THREE.Mesh(
+      track(new THREE.TorusGeometry(2.0, 0.06, 10, 32)),
+      voiceEmeraldGlowMat
+    );
+    vEnergyRing.rotation.x = Math.PI / 2;
+    vEnergyRing.position.y = 0.3;
+
+    // 4 Acoustic Wave Pillars + Microphone Sculpture Stand
+    for (let i = 0; i < 4; i++) {
+      const ang = (i * Math.PI) / 2 + Math.PI / 4;
+      const bx = Math.cos(ang) * 2.05;
+      const bz = Math.sin(ang) * 2.05;
+      const post = new THREE.Mesh(bollardGeo, padDeckMat);
+      post.position.set(bx, 0.5, bz);
+      const top = new THREE.Mesh(bollardTopGeo, voiceEmeraldGlowMat);
+      top.position.set(bx, 0.9, bz);
+      voicePadGroup.add(post, top);
+    }
+
+    const micStand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.16, 1.6, 10)), padDeckMat);
+    micStand.position.set(-1.15, 0.95, 0.9);
+    const micCapsule = new THREE.Mesh(track(new THREE.SphereGeometry(0.28, 14, 12)), voiceEmeraldGlowMat);
+    micCapsule.scale.set(0.85, 1.25, 0.85);
+    micCapsule.position.set(-1.15, 1.9, 0.9);
+    voicePadGroup.add(micStand, micCapsule);
+
+    // Docked Emerald-Gold Voice Starfighter
+    const voiceDockedRocket = new THREE.Group();
+    voiceDockedRocket.position.set(0, 0.55, 0);
+    const vrNozzle = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.34, 0.38, 12)), padDeckMat);
+    vrNozzle.position.y = 0.18;
+    const vrBody = new THREE.Mesh(track(new THREE.CylinderGeometry(0.38, 0.42, 1.65, 16)), voiceGoldBodyMat);
+    vrBody.position.y = 1.15;
+    vrBody.castShadow = !isSoftwareGl;
+    const vrNose = new THREE.Mesh(track(new THREE.ConeGeometry(0.38, 0.78, 16)), voiceFinMat);
+    vrNose.position.y = 2.35;
+    vrNose.castShadow = !isSoftwareGl;
+    const vrWindow = new THREE.Mesh(track(new THREE.SphereGeometry(0.16, 12, 10)), padCautionMat);
+    vrWindow.position.set(0, 1.38, 0.33);
+    for (let f = 0; f < 4; f++) {
+      const finHolder = new THREE.Group();
+      finHolder.rotation.y = (f * Math.PI) / 2;
+      const fin = new THREE.Mesh(drFinGeo, voiceFinMat);
+      fin.position.set(0, 0.62, 0.44);
+      fin.rotation.x = 0.22;
+      finHolder.add(fin);
+      voiceDockedRocket.add(finHolder);
+    }
+    voiceDockedRocket.add(vrNozzle, vrBody, vrNose, vrWindow);
+
+    const voiceBeacon = new THREE.Mesh(
+      track(new THREE.OctahedronGeometry(0.28, 0)),
+      voiceEmeraldGlowMat
+    );
+    voiceBeacon.position.y = 3.7;
+
+    const voiceHitBox = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(2.6, 2.6, 3.8, 10)),
+      proxyMat
+    );
+    voiceHitBox.position.y = 1.9;
+    voiceHitBox.layers.set(1);
+    voiceHitBox.userData.voicePad = true;
+    propHitTargets.push(voiceHitBox);
+
+    voicePadGroup.add(vBase, vStep, vEnergyRing, voiceDockedRocket, voiceBeacon, voiceHitBox);
+    scene.add(voicePadGroup);
+
+    // --- 3D Zombie Defense Outpost Gate (South-Center Clearing) ---
+    const zombieGateGroup = new THREE.Group();
+    zombieGateGroup.position.set(ZOMBIE_GATE_POS.x, 0, ZOMBIE_GATE_POS.z);
+
+    const zombieLimeGlowMat = track(
+      new THREE.MeshStandardMaterial({
+        color: '#84CC16',
+        emissive: '#65A30D',
+        emissiveIntensity: 0.95,
+        roughness: 0.25,
+      })
+    );
+    const zombieSkinMat = track(
+      new THREE.MeshStandardMaterial({ color: '#84CC16', roughness: 0.65 })
+    );
+    const zombieSlateMat = track(
+      new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.72, metalness: 0.25 })
+    );
+
+    const zBase = new THREE.Mesh(track(new THREE.CylinderGeometry(2.4, 2.75, 0.26, 8)), padDeckMat);
+    zBase.position.y = 0.13;
+    zBase.receiveShadow = true;
+    zBase.castShadow = !isSoftwareGl;
+
+    const zEnergyRing = new THREE.Mesh(
+      track(new THREE.TorusGeometry(2.05, 0.06, 10, 32)),
+      zombieLimeGlowMat
+    );
+    zEnergyRing.rotation.x = Math.PI / 2;
+    zEnergyRing.position.y = 0.28;
+
+    // Twin Outpost Arch Pillars + Crossbeam
+    const zPillarGeo = track(new THREE.BoxGeometry(0.45, 2.7, 0.45));
+    const zLeftPillar = new THREE.Mesh(zPillarGeo, zombieSlateMat);
+    zLeftPillar.position.set(-1.35, 1.45, 0);
+    zLeftPillar.castShadow = !isSoftwareGl;
+    const zRightPillar = new THREE.Mesh(zPillarGeo, zombieSlateMat);
+    zRightPillar.position.set(1.35, 1.45, 0);
+    zRightPillar.castShadow = !isSoftwareGl;
+    const zBeam = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 0.42, 0.5)), zombieSlateMat);
+    zBeam.position.set(0, 2.85, 0);
+    zBeam.castShadow = !isSoftwareGl;
+
+    const zLeftLantern = new THREE.Mesh(track(new THREE.SphereGeometry(0.22, 10, 10)), zombieLimeGlowMat);
+    zLeftLantern.position.set(-1.35, 3.02, 0);
+    const zRightLantern = new THREE.Mesh(track(new THREE.SphereGeometry(0.22, 10, 10)), zombieLimeGlowMat);
+    zRightLantern.position.set(1.35, 3.02, 0);
+
+    // Mini Barricade Wall + Cute Zombie Mascot Statue
+    const zBarricade = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.55, 0.26)), bridgeWoodMat);
+    zBarricade.position.set(0, 0.52, 0.55);
+    zBarricade.castShadow = !isSoftwareGl;
+
+    const zMascot = new THREE.Group();
+    zMascot.position.set(0, 0.26, -0.15);
+    const zmBody = new THREE.Mesh(track(new THREE.BoxGeometry(0.54, 0.72, 0.32)), zombieSlateMat);
+    zmBody.position.y = 0.72;
+    const zmHead = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.46, 0.46)), zombieSkinMat);
+    zmHead.position.y = 1.32;
+    const zmArmL = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, 0.5, 0.16)), zombieSkinMat);
+    zmArmL.position.set(-0.36, 0.96, 0.25);
+    zmArmL.rotation.x = Math.PI / 2.2;
+    const zmArmR = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, 0.5, 0.16)), zombieSkinMat);
+    zmArmR.position.set(0.36, 0.96, 0.25);
+    zmArmR.rotation.x = Math.PI / 2.2;
+    zMascot.add(zmBody, zmHead, zmArmL, zmArmR);
+
+    const zombieBeacon = new THREE.Mesh(
+      track(new THREE.OctahedronGeometry(0.28, 0)),
+      zombieLimeGlowMat
+    );
+    zombieBeacon.position.y = 3.7;
+
+    const zombieHitBox = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(2.6, 2.6, 3.8, 10)),
+      proxyMat
+    );
+    zombieHitBox.position.y = 1.9;
+    zombieHitBox.layers.set(1);
+    zombieHitBox.userData.zombieGate = true;
+    propHitTargets.push(zombieHitBox);
+
+    zombieGateGroup.add(
+      zBase,
+      zEnergyRing,
+      zLeftPillar,
+      zRightPillar,
+      zBeam,
+      zLeftLantern,
+      zRightLantern,
+      zBarricade,
+      zMascot,
+      zombieBeacon,
+      zombieHitBox
+    );
+    scene.add(zombieGateGroup);
+
     // --- Player Character + Contact Shadow ---
     const playerRig = buildStylizedCharacter(appearanceRef.current);
     playerRig.root.position.set(0, 0, 4.2);
@@ -1463,6 +1677,8 @@ export function LinguaTownCanvas({
     let currentNearestNpc: NpcId | null = null;
     let currentNearestProp: WorldPropDefinition | null = null;
     let currentNearLaunchPad = false;
+    let currentNearVoicePad = false;
+    let currentNearZombieGate = false;
 
     let camYawOffset = 0;
     let camHeightOffset = 6.0;
@@ -1510,6 +1726,10 @@ export function LinguaTownCanvas({
       if (e.code === 'KeyE') {
         if (currentNearestNpc) {
           onInteractNpcRef.current(currentNearestNpc);
+        } else if (currentNearZombieGate) {
+          onLaunchZombieDefenseRef.current?.();
+        } else if (currentNearVoicePad) {
+          onLaunchVoiceRocketRef.current?.();
         } else if (currentNearLaunchPad) {
           onLaunchRocketRef.current?.();
         } else if (currentNearestProp) {
@@ -1559,6 +1779,14 @@ export function LinguaTownCanvas({
         const hitNpcId = hits[0].object.userData.npcId as NpcId | undefined;
         if (hitNpcId) {
           onInteractNpcRef.current(hitNpcId);
+          return;
+        }
+        if (hits[0].object.userData.zombieGate) {
+          onLaunchZombieDefenseRef.current?.();
+          return;
+        }
+        if (hits[0].object.userData.voicePad) {
+          onLaunchVoiceRocketRef.current?.();
           return;
         }
         if (hits[0].object.userData.launchPad) {
@@ -1940,12 +2168,24 @@ export function LinguaTownCanvas({
         }
         currentNearestProp = bestProp;
 
-        // Nearest Space Launch Pad check
+        // Nearest Space Launch Pad & Voice Launch Pad checks
         const distPad = Math.hypot(
           activePlayer.root.position.x - SPACE_LAUNCH_PAD_POS.x,
           activePlayer.root.position.z - SPACE_LAUNCH_PAD_POS.z
         );
         currentNearLaunchPad = distPad < 4.1;
+
+        const distVoicePad = Math.hypot(
+          activePlayer.root.position.x - VOICE_LAUNCH_PAD_POS.x,
+          activePlayer.root.position.z - VOICE_LAUNCH_PAD_POS.z
+        );
+        currentNearVoicePad = distVoicePad < 4.1;
+
+        const distZombieGate = Math.hypot(
+          activePlayer.root.position.x - ZOMBIE_GATE_POS.x,
+          activePlayer.root.position.z - ZOMBIE_GATE_POS.z
+        );
+        currentNearZombieGate = distZombieGate < 4.1;
 
         if (elapsed - lastReportTime > 0.08) {
           lastReportTime = elapsed;
@@ -1960,6 +2200,8 @@ export function LinguaTownCanvas({
             nearestNpc: bestNpc,
             nearestProp: bestProp,
             nearLaunchPad: currentNearLaunchPad,
+            nearVoicePad: currentNearVoicePad,
+            nearZombieGate: currentNearZombieGate,
             statusAction,
             effectiveDayPhase: phase,
             activeQualityTier: effectiveTier,
@@ -1984,12 +2226,22 @@ export function LinguaTownCanvas({
         }
       });
 
-      // Animate Space Launch Pad beacon & subtle glow
+      // Animate Space & Voice Launch Pad beacons & subtle glow
       if (!reducedMotionRef.current) {
         launchBeacon.position.y = 3.7 + Math.sin(elapsed * 2.8) * 0.14;
         launchBeacon.rotation.y = elapsed * 2.1;
         padCyanGlowMat.emissiveIntensity = 0.75 + Math.sin(elapsed * 3.4) * 0.25;
         dockedRocket.position.y = 0.55 + Math.sin(elapsed * 1.8) * 0.03;
+
+        voiceBeacon.position.y = 3.7 + Math.sin(elapsed * 3.1 + 1.2) * 0.14;
+        voiceBeacon.rotation.y = -elapsed * 2.1;
+        voiceEmeraldGlowMat.emissiveIntensity = 0.78 + Math.sin(elapsed * 3.8) * 0.25;
+        voiceDockedRocket.position.y = 0.55 + Math.sin(elapsed * 2.0 + 0.8) * 0.03;
+
+        zombieBeacon.position.y = 3.7 + Math.sin(elapsed * 2.9 + 2.1) * 0.14;
+        zombieBeacon.rotation.y = elapsed * 2.2;
+        zombieLimeGlowMat.emissiveIntensity = 0.8 + Math.sin(elapsed * 3.5) * 0.25;
+        zMascot.rotation.y = Math.sin(elapsed * 1.4) * 0.22;
       }
 
       // Animate Prop Beacons (change tint after discovery)

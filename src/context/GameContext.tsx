@@ -21,7 +21,9 @@ import type {
   StudyActivityEntry,
   UiLanguage,
   UiScaleId,
+  VoiceRocketRunRecord,
   WorldAtmosphereSettings,
+  ZombieRunRecord,
 } from '../types/game';
 import {
   DEFAULT_APPEARANCE,
@@ -30,7 +32,12 @@ import {
   STARTER_UNLOCKED_ITEMS,
   STITCH_IMAGES,
 } from '../data/assets';
-import { DEFAULT_ROCKET_STATS, STARTER_PROFILES } from '../data/curriculum';
+import {
+  DEFAULT_ROCKET_STATS,
+  DEFAULT_VOICE_ROCKET_STATS,
+  DEFAULT_ZOMBIE_STATS,
+  STARTER_PROFILES,
+} from '../data/curriculum';
 import { createInitialSrsCard, scheduleSrsReview } from '../utils/srsEngine';
 
 const STORAGE_KEY = 'lifequest_english_world_v1';
@@ -84,6 +91,18 @@ interface GameContextValue {
     rewardExp: number,
     rewardCoins: number
   ) => void;
+  recordVoiceRocketRun: (
+    run: Omit<VoiceRocketRunRecord, 'id' | 'playedAt'>,
+    spokenWords: string[],
+    rewardExp: number,
+    rewardCoins: number
+  ) => void;
+  recordZombieRun: (
+    run: Omit<ZombieRunRecord, 'id' | 'playedAt'>,
+    defeatedWords: string[],
+    rewardExp: number,
+    rewardCoins: number
+  ) => void;
   purchaseShopItem: (item: ShopItemDefinition) => { ok: boolean; message: string };
   uiLanguage: UiLanguage;
   setUiLanguage: (lang: UiLanguage) => void;
@@ -121,6 +140,8 @@ function scoreProfileProgress(p: PlayerProfile): number {
     p.completedQuests.length * 120 +
     p.completedRoleplays.length * 100 +
     (p.rocketStats?.totalBlasted || 0) * 25 +
+    (p.voiceRocketStats?.totalSpokenWords || 0) * 30 +
+    (p.zombieStats?.totalDefeated || 0) * 28 +
     (p.studyLog?.length || 0) * 10
   );
 }
@@ -229,6 +250,32 @@ function normalizeProfile(raw: Partial<PlayerProfile>): PlayerProfile {
         : [],
       weakWords: Array.isArray(raw.rocketStats?.weakWords)
         ? raw.rocketStats!.weakWords
+        : [],
+    },
+    voiceRocketStats: {
+      ...DEFAULT_VOICE_ROCKET_STATS,
+      ...(raw.voiceRocketStats && typeof raw.voiceRocketStats === 'object'
+        ? raw.voiceRocketStats
+        : {}),
+      stageStars:
+        raw.voiceRocketStats?.stageStars && typeof raw.voiceRocketStats.stageStars === 'object'
+          ? raw.voiceRocketStats.stageStars
+          : {},
+      recentRuns: Array.isArray(raw.voiceRocketStats?.recentRuns)
+        ? raw.voiceRocketStats!.recentRuns
+        : [],
+      practiceWords: Array.isArray(raw.voiceRocketStats?.practiceWords)
+        ? raw.voiceRocketStats!.practiceWords
+        : [],
+    },
+    zombieStats: {
+      ...DEFAULT_ZOMBIE_STATS,
+      ...(raw.zombieStats && typeof raw.zombieStats === 'object' ? raw.zombieStats : {}),
+      recentRuns: Array.isArray(raw.zombieStats?.recentRuns)
+        ? raw.zombieStats!.recentRuns
+        : [],
+      weakWords: Array.isArray(raw.zombieStats?.weakWords)
+        ? raw.zombieStats!.weakWords
         : [],
     },
     studyLog: Array.isArray(raw.studyLog) ? raw.studyLog : [],
@@ -1069,6 +1116,163 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const recordVoiceRocketRun: GameContextValue['recordVoiceRocketRun'] = (
+    run,
+    spokenWords,
+    rewardExp,
+    rewardCoins
+  ) => {
+    const fullRun: VoiceRocketRunRecord = {
+      ...run,
+      id: `voice-rocket-${Date.now()}`,
+      playedAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      profiles: prev.profiles.map((p) => {
+        if (p.id !== prev.activeProfileId) return p;
+        const { nextLevel, nextExp, nextCap } = applyExpAndLevel(
+          p.level,
+          p.exp,
+          p.expToNext,
+          rewardExp
+        );
+        const streak = computeNextStreak(p.lastStudyDate, p.streakDays);
+        const allWords = Array.from(new Set([...spokenWords, ...run.reviewWords]));
+        const mergedWords = Array.from(new Set([...p.learnedWords, ...allWords]));
+        const nextSrs = { ...p.srsProgress };
+        const nextMastery = { ...p.flashcardMastery };
+        for (const w of allWords) {
+          if (!nextSrs[w]) nextSrs[w] = createInitialSrsCard(w);
+        }
+        for (const rw of run.reviewWords) {
+          nextMastery[rw] = 'learning';
+        }
+        const prevStats = p.voiceRocketStats || DEFAULT_VOICE_ROCKET_STATS;
+        const stageKey = String(run.stageNumber);
+        const nextStarsMap = {
+          ...prevStats.stageStars,
+          [stageKey]: Math.max(prevStats.stageStars?.[stageKey] || 0, run.starsEarned),
+        };
+        const nextUnlocked = run.cleared
+          ? Math.max(prevStats.highestUnlockedStage, run.stageNumber + 1)
+          : prevStats.highestUnlockedStage;
+        const practiceMerged = Array.from(
+          new Set([...run.reviewWords, ...prevStats.practiceWords])
+        ).slice(0, 35);
+        const logEntry: StudyActivityEntry = {
+          id: `log-${Date.now()}`,
+          timestamp: fullRun.playedAt,
+          kind: 'voice-rocket',
+          titleTh: `จรวดพลังเสียง ${run.stageTitleTh}: พูดผ่าน ${run.wordsSpoken}/${run.totalWords} คำ`,
+          titleEn: `Voice Rocket Stage ${run.stageNumber}: ${run.wordsSpoken}/${run.totalWords} spoken`,
+          expEarned: rewardExp,
+          coinsEarned: rewardCoins,
+        };
+        return {
+          ...p,
+          level: nextLevel,
+          exp: nextExp,
+          expToNext: nextCap,
+          coins: p.coins + rewardCoins,
+          learnedWords: mergedWords,
+          srsProgress: nextSrs,
+          flashcardMastery: nextMastery,
+          voiceRocketStats: {
+            highestUnlockedStage: nextUnlocked,
+            stageStars: nextStarsMap,
+            highScore: Math.max(prevStats.highScore, run.score),
+            bestAccuracy: Math.max(prevStats.bestAccuracy, run.accuracyPct),
+            bestCombo: Math.max(prevStats.bestCombo, run.maxCombo),
+            totalRuns: prevStats.totalRuns + 1,
+            totalSpokenWords: prevStats.totalSpokenWords + run.wordsSpoken,
+            recentRuns: [fullRun, ...prevStats.recentRuns].slice(0, 20),
+            practiceWords: practiceMerged,
+          },
+          studyLog: [logEntry, ...(p.studyLog || [])].slice(0, 40),
+          streakDays: streak.streakDays,
+          lastStudyDate: streak.lastStudyDate,
+          lastPlayedLabel: 'วันนี้',
+          summaryText: `ผ่านภารกิจ ${p.completedQuests.length} บท • คำศัพท์ ${mergedWords.length} คำ`,
+        };
+      }),
+    }));
+  };
+
+  const recordZombieRun: GameContextValue['recordZombieRun'] = (
+    run,
+    defeatedWords,
+    rewardExp,
+    rewardCoins
+  ) => {
+    const fullRun: ZombieRunRecord = {
+      ...run,
+      id: `zombie-${Date.now()}`,
+      playedAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      profiles: prev.profiles.map((p) => {
+        if (p.id !== prev.activeProfileId) return p;
+        const { nextLevel, nextExp, nextCap } = applyExpAndLevel(
+          p.level,
+          p.exp,
+          p.expToNext,
+          rewardExp
+        );
+        const streak = computeNextStreak(p.lastStudyDate, p.streakDays);
+        const allWords = Array.from(new Set([...defeatedWords, ...run.reviewWords]));
+        const mergedWords = Array.from(new Set([...p.learnedWords, ...allWords]));
+        const nextSrs = { ...p.srsProgress };
+        const nextMastery = { ...p.flashcardMastery };
+        for (const w of allWords) {
+          if (!nextSrs[w]) nextSrs[w] = createInitialSrsCard(w);
+        }
+        for (const rw of run.reviewWords) {
+          nextMastery[rw] = 'learning';
+        }
+        const prevStats = p.zombieStats || DEFAULT_ZOMBIE_STATS;
+        const weakMerged = Array.from(
+          new Set([...run.reviewWords, ...prevStats.weakWords])
+        ).slice(0, 35);
+        const logEntry: StudyActivityEntry = {
+          id: `log-${Date.now()}`,
+          timestamp: fullRun.playedAt,
+          kind: 'zombie',
+          titleTh: `ป้อมต้านซอมบี้ (${run.inputMode === 'voice' ? 'พูด' : 'พิมพ์'}): เวฟ ${run.waveReached} · กำจัด ${run.zombiesDefeated} ตัว`,
+          titleEn: `Zombie Defense (${run.inputMode}): Wave ${run.waveReached} · ${run.zombiesDefeated} defeated`,
+          expEarned: rewardExp,
+          coinsEarned: rewardCoins,
+        };
+        return {
+          ...p,
+          level: nextLevel,
+          exp: nextExp,
+          expToNext: nextCap,
+          coins: p.coins + rewardCoins,
+          learnedWords: mergedWords,
+          srsProgress: nextSrs,
+          flashcardMastery: nextMastery,
+          zombieStats: {
+            highScore: Math.max(prevStats.highScore, run.score),
+            bestWave: Math.max(prevStats.bestWave, run.waveReached),
+            bestAccuracy: Math.max(prevStats.bestAccuracy, run.accuracyPct),
+            bestCombo: Math.max(prevStats.bestCombo, run.maxCombo),
+            totalRuns: prevStats.totalRuns + 1,
+            totalDefeated: prevStats.totalDefeated + run.zombiesDefeated,
+            recentRuns: [fullRun, ...prevStats.recentRuns].slice(0, 20),
+            weakWords: weakMerged,
+          },
+          studyLog: [logEntry, ...(p.studyLog || [])].slice(0, 40),
+          streakDays: streak.streakDays,
+          lastStudyDate: streak.lastStudyDate,
+          lastPlayedLabel: 'วันนี้',
+          summaryText: `ผ่านภารกิจ ${p.completedQuests.length} บท • คำศัพท์ ${mergedWords.length} คำ`,
+        };
+      }),
+    }));
+  };
+
   const purchaseShopItem = (item: ShopItemDefinition): { ok: boolean; message: string } => {
     const isTh = state.uiLanguage === 'th';
     if (activeProfile.unlockedItems.includes(item.id)) {
@@ -1312,6 +1516,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         setFlashcardMastery,
         reviewSrsWord,
         recordRocketRun,
+        recordVoiceRocketRun,
+        recordZombieRun,
         purchaseShopItem,
         uiLanguage: state.uiLanguage,
         setUiLanguage,

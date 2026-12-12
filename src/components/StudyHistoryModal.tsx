@@ -13,6 +13,8 @@ interface StudyHistoryModalProps {
   onClose: () => void;
   onOpenFlashcards: () => void;
   onOpenRocket: () => void;
+  onOpenVoiceRocket?: () => void;
+  onOpenZombie?: () => void;
 }
 
 export function StudyHistoryModal({
@@ -21,6 +23,8 @@ export function StudyHistoryModal({
   onClose,
   onOpenFlashcards,
   onOpenRocket,
+  onOpenVoiceRocket,
+  onOpenZombie,
 }: StudyHistoryModalProps) {
   const {
     activeProfile,
@@ -59,6 +63,16 @@ export function StudyHistoryModal({
 
   const isTh = uiLanguage === 'th';
   const rStats = activeProfile.rocketStats;
+  const vStats = activeProfile.voiceRocketStats;
+  const zStats = activeProfile.zombieStats;
+  const combinedWeakWords = Array.from(
+    new Set([
+      ...(rStats.weakWords || []),
+      ...(vStats?.practiceWords || []),
+      ...(zStats?.weakWords || []),
+    ])
+  );
+  const vStarsTotal = Object.values(vStats?.stageStars || {}).reduce((acc, s) => acc + s, 0);
   const dueSrsCount = activeProfile.learnedWords.filter((w) =>
     isSrsDue(activeProfile.srsProgress[w])
   ).length;
@@ -133,6 +147,8 @@ export function StudyHistoryModal({
   };
 
   const getActivityIcon = (kind: string) => {
+    if (kind === 'zombie') return 'security';
+    if (kind === 'voice-rocket') return 'graphic_eq';
     if (kind === 'rocket') return 'rocket_launch';
     if (kind === 'quest') return 'school';
     if (kind === 'roleplay') return 'forum';
@@ -191,8 +207,8 @@ export function StudyHistoryModal({
             {
               id: 'review' as const,
               icon: 'history_edu',
-              th: `คำควรทบทวน & ประวัติ (${rStats.weakWords.length})`,
-              en: `Review & Log (${rStats.weakWords.length})`,
+              th: `คำควรทบทวน & ประวัติ (${combinedWeakWords.length})`,
+              en: `Review & Log (${combinedWeakWords.length})`,
             },
             {
               id: 'sync' as const,
@@ -355,6 +371,126 @@ export function StudyHistoryModal({
                 </p>
               )}
             </div>
+
+            {/* Voice Rocket Starfighter Telemetry Card */}
+            <div className="rounded-3xl bg-gradient-to-br from-[#0E1E2B] via-[#13193A] to-[#0B0924] text-white p-4 sm:p-5 border border-emerald-400/35 shadow-lg flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-emerald-300 text-title-lg" aria-hidden="true">
+                    graphic_eq
+                  </span>
+                  <div>
+                    <h3 className="font-title text-title-md text-white">
+                      {isTh ? 'สถิติจรวดพลังเสียง (Voice Rocket)' : 'Voice Rocket Starfighter Stats'}
+                    </h3>
+                    <p className="font-label text-label-sm text-slate-300">
+                      {isTh
+                        ? `ปลดล็อกด่าน ${vStats?.highestUnlockedStage || 1} · พูดถูกสะสม ${vStats?.totalSpokenWords || 0} คำ · ⭐ ${vStarsTotal} ดาว`
+                        : `Unlocked Stage ${vStats?.highestUnlockedStage || 1} · ${vStats?.totalSpokenWords || 0} spoken words · ⭐ ${vStarsTotal}`}
+                    </p>
+                  </div>
+                </div>
+                {onOpenVoiceRocket && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenVoiceRocket();
+                    }}
+                    className="min-h-9 px-4 py-1.5 rounded-full bg-emerald-400 text-slate-950 font-headline text-label-sm hover:bg-emerald-300 cursor-pointer"
+                  >
+                    {isTh ? 'ฝึกพูดขึ้นบิน!' : 'Launch Voice'}
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <span className="text-[11px] text-slate-300 block">{isTh ? 'ด่านสูงสุด' : 'Max Stage'}</span>
+                  <strong className="font-title text-title-lg text-emerald-300 tabular-nums">
+                    {vStats?.highestUnlockedStage || 1}
+                  </strong>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <span className="text-[11px] text-slate-300 block">{isTh ? 'คะแนนสูงสุด' : 'High Score'}</span>
+                  <strong className="font-title text-title-lg text-amber-300 tabular-nums">
+                    {(vStats?.highScore || 0).toLocaleString()}
+                  </strong>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <span className="text-[11px] text-slate-300 block">{isTh ? 'แม่นยำสูงสุด' : 'Best Acc.'}</span>
+                  <strong className="font-title text-title-lg text-cyan-300 tabular-nums">
+                    {vStats?.bestAccuracy || 0}%
+                  </strong>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <span className="text-[11px] text-slate-300 block">{isTh ? 'คอมโบพูดสูงสุด' : 'Best Combo'}</span>
+                  <strong className="font-title text-title-lg text-purple-300 tabular-nums">
+                    x{vStats?.bestCombo || 0}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Zombie Word Defense Telemetry Card */}
+            <div className="rounded-3xl bg-gradient-to-br from-[#0D1322] via-[#13221F] to-[#0A101D] text-white p-4 sm:p-5 border border-lime-400/35 shadow-lg flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-lime-300 text-title-lg" aria-hidden="true">
+                    security
+                  </span>
+                  <div>
+                    <h3 className="font-title text-title-md text-white">
+                      {isTh ? 'สถิติป้อมต้านซอมบี้คำศัพท์ (Zombie Defense)' : 'Zombie Word Defense Stats'}
+                    </h3>
+                    <p className="font-label text-label-sm text-slate-300">
+                      {isTh
+                        ? `เล่นไปแล้ว ${zStats?.totalRuns || 0} รอบ · กำจัดซอมบี้สะสม ${zStats?.totalDefeated || 0} ตัว`
+                        : `${zStats?.totalRuns || 0} runs · ${zStats?.totalDefeated || 0} zombies defeated`}
+                    </p>
+                  </div>
+                </div>
+                {onOpenZombie && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenZombie();
+                    }}
+                    className="min-h-9 px-4 py-1.5 rounded-full bg-lime-400 text-slate-950 font-headline text-label-sm hover:bg-lime-300 cursor-pointer"
+                  >
+                    {isTh ? 'ลุยต้านซอมบี้!' : 'Play Zombie'}
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <span className="text-[11px] text-slate-300 block">{isTh ? 'เวฟสูงสุด' : 'Best Wave'}</span>
+                  <strong className="font-title text-title-lg text-lime-300 tabular-nums">
+                    Wave {zStats?.bestWave || 0}
+                  </strong>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <span className="text-[11px] text-slate-300 block">{isTh ? 'คะแนนสูงสุด' : 'High Score'}</span>
+                  <strong className="font-title text-title-lg text-amber-300 tabular-nums">
+                    {(zStats?.highScore || 0).toLocaleString()}
+                  </strong>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <span className="text-[11px] text-slate-300 block">{isTh ? 'แม่นยำสูงสุด' : 'Best Acc.'}</span>
+                  <strong className="font-title text-title-lg text-cyan-300 tabular-nums">
+                    {zStats?.bestAccuracy || 0}%
+                  </strong>
+                </div>
+                <div className="rounded-2xl bg-white/10 p-2.5">
+                  <span className="text-[11px] text-slate-300 block">{isTh ? 'คอมโบสูงสุด' : 'Best Combo'}</span>
+                  <strong className="font-title text-title-lg text-emerald-300 tabular-nums">
+                    x{zStats?.bestCombo || 0}
+                  </strong>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -388,9 +524,9 @@ export function StudyHistoryModal({
                 </button>
               </div>
 
-              {rStats.weakWords.length > 0 ? (
+              {combinedWeakWords.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
-                  {rStats.weakWords.map((word) => {
+                  {combinedWeakWords.map((word) => {
                     const dict = VOCAB_DICTIONARY[word];
                     const rEntry = findRocketVocabEntry(word);
                     const thMeaning = dict?.th || rEntry?.th || '';

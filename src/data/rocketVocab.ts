@@ -1,4 +1,11 @@
-import type { CefrLevel, RocketCategoryId, RocketDifficultyId, RocketWordEntry } from '../types/game';
+import type {
+  CefrLevel,
+  RocketCategoryId,
+  RocketDifficultyId,
+  RocketWordEntry,
+  VoiceRocketBossWord,
+  VoiceRocketStageDef,
+} from '../types/game';
 
 export const ROCKET_CATEGORIES: {
   id: RocketCategoryId;
@@ -6,7 +13,7 @@ export const ROCKET_CATEGORIES: {
   labelEn: string;
   icon: string;
 }[] = [
-  { id: 'all', labelTh: 'รวมทุกหมวด (430+ คำ)', labelEn: 'All Categories (430+)', icon: 'auto_awesome' },
+  { id: 'all', labelTh: 'รวมทุกหมวด (510+ คำ)', labelEn: 'All Categories (510+)', icon: 'auto_awesome' },
   { id: 'animals', labelTh: 'สัตว์น่ารักและป่า', labelEn: 'Animals', icon: 'pets' },
   { id: 'food', labelTh: 'อาหารและเครื่องดื่ม', labelEn: 'Food & Drinks', icon: 'restaurant' },
   { id: 'travel', labelTh: 'การเดินทางและสถานที่', labelEn: 'Travel & Places', icon: 'flight_takeoff' },
@@ -95,6 +102,16 @@ const ANIMALS_WORDS = expandCategory('animals', [
   ['polar bear', 'หมีขั้วโลก', 'โพ-ลาร์ แบร์', 'hard', 'A2'],
   ['honeybee', 'ผึ้งงาน', 'ฮัน-นี-บี', 'hard', 'B1'],
   ['wildlife', 'สัตว์ป่า', 'ไวลด์-ไลฟ์', 'hard', 'B1'],
+  ['puppy', 'ลูกสุนัข', 'พัพ-พี', 'easy', 'Pre-A1'],
+  ['kitten', 'ลูกแมว', 'คิท-เทิน', 'easy', 'Pre-A1'],
+  ['wolf', 'หมาป่า', 'วูล์ฟ', 'easy', 'A1'],
+  ['swan lake', 'ทะเลสาบหงส์', 'สวอน เลค', 'medium', 'A2'],
+  ['chicken', 'ไก่', 'ชิค-เคน', 'medium', 'Pre-A1'],
+  ['hamster', 'หนูแฮมสเตอร์', 'แฮม-สเตอร์', 'medium', 'A1'],
+  ['feather', 'ขนนก', 'เฟ-เธอร์', 'medium', 'A2'],
+  ['sparrow', 'นกกระจอก', 'สแป-โรว์', 'hard', 'B1'],
+  ['leopard', 'เสือดาว', 'เลพ-เพิร์ด', 'hard', 'B1'],
+  ['habitat', 'ถิ่นที่อยู่สัตว์', 'แฮ-บิ-แทท', 'hard', 'B1'],
 ]);
 
 // 2. Food & Drinks (54 words)
@@ -153,6 +170,16 @@ const FOOD_WORDS = expandCategory('food', [
   ['appetizer', 'อาหารเรียกน้ำย่อย', 'แอป-พิ-ไท-เซอร์', 'hard', 'B1'],
   ['nutrition', 'โภชนาการ', 'นิว-ทริ-ชัน', 'hard', 'B1'],
   ['takeaway', 'สั่งกลับบ้าน', 'เทค-อะ-เวย์', 'hard', 'A2'],
+  ['peach', 'ลูกพีช', 'พีช', 'easy', 'A1'],
+  ['pizza', 'พิซซ่า', 'พิซ-ซ่า', 'easy', 'Pre-A1'],
+  ['juice', 'น้ำผลไม้', 'จูซ', 'easy', 'Pre-A1'],
+  ['lemon', 'มะนาวเหลือง', 'เล-มอน', 'medium', 'A1'],
+  ['yogurt', 'โยเกิร์ต', 'โย-เกิร์ต', 'medium', 'A1'],
+  ['donut', 'โดนัท', 'โด-นัท', 'medium', 'A1'],
+  ['curry', 'แกงกะหรี่', 'เคอ-รี', 'medium', 'A2'],
+  ['seafood', 'อาหารทะเล', 'ซี-ฟู้ด', 'hard', 'A2'],
+  ['spaghetti', 'สปาเก็ตตี', 'สปา-เก็ต-ตี', 'hard', 'A2'],
+  ['dessert', 'ของหวาน', 'ดิ-เซิร์ท', 'hard', 'A1'],
 ]);
 
 // 3. Travel & Places (54 words)
@@ -211,6 +238,16 @@ const TRAVEL_WORDS = expandCategory('travel', [
   ['landmark', 'จุดสำคัญของเมือง', 'แลนด์-มาร์ค', 'hard', 'B1'],
   ['bus stop', 'ป้ายรถเมล์', 'บัส สต็อป', 'hard', 'A1'],
   ['crosswalk', 'ทางม้าลาย', 'ครอส-วอล์ค', 'hard', 'B1'],
+  ['bike', 'จักรยาน', 'ไบค์', 'easy', 'Pre-A1'],
+  ['path', 'ทางเดิน', 'พาท', 'easy', 'A1'],
+  ['tour', 'ทัวร์ท่องเที่ยว', 'ทัวร์', 'easy', 'A1'],
+  ['beach', 'ชายหาด', 'บีช', 'medium', 'Pre-A1'],
+  ['lobby', 'ล็อบบี้โรงแรม', 'ล็อบ-บี้', 'medium', 'A2'],
+  ['cabin', 'ห้องโดยสาร', 'คา-บิน', 'medium', 'B1'],
+  ['ferry', 'เรือข้ามฟาก', 'เฟอ-รี', 'medium', 'A2'],
+  ['express', 'รถด่วนพิเศษ', 'เอ็กซ์-เพรส', 'hard', 'A2'],
+  ['terminal', 'อาคารผู้โดยสาร', 'เทอร์-มิ-นัล', 'hard', 'B1'],
+  ['customs', 'ด่านศุลกากร', 'คัส-ทัมส์', 'hard', 'B1'],
 ]);
 
 // 4. Emotions & Personality (54 words)
@@ -269,6 +306,16 @@ const EMOTIONS_WORDS = expandCategory('emotions', [
   ['courage', 'ความกล้าหาญ', 'เคอ-เรจ', 'hard', 'B1'],
   ['empathy', 'ความเห็นอกเห็นใจ', 'เอม-พา-ธี', 'hard', 'B1'],
   ['kindness', 'ความมีน้ำใจ', 'ไคนด์-เนส', 'hard', 'A2'],
+  ['gladly', 'ด้วยความยินดี', 'แกลด-ลี', 'easy', 'A2'],
+  ['sweet', 'อ่อนหวานน่ารัก', 'สวีท', 'easy', 'Pre-A1'],
+  ['safe', 'ปลอดภัย', 'เซฟ', 'easy', 'A1'],
+  ['cheer', 'ส่งเสียงเชียร์', 'เชียร์', 'medium', 'A2'],
+  ['clever', 'ฉลาดไหวพริบดี', 'เคลฟ-เวอร์', 'medium', 'A1'],
+  ['joyous', 'เปี่ยมความสุข', 'จอย-อัส', 'medium', 'B1'],
+  ['bright', 'สดใสฉลาด', 'ไบรท์', 'medium', 'A1'],
+  ['optimism', 'มองโลกแง่ดี', 'ออพ-ทิ-มิสซึม', 'hard', 'B1'],
+  ['harmony', 'ความปรองดอง', 'ฮาร์-โม-นี', 'hard', 'B1'],
+  ['sincere', 'จริงใจ', 'ซิน-เซียร์', 'hard', 'B1'],
 ]);
 
 // 5. Science & Space (54 words)
@@ -327,6 +374,16 @@ const SCIENCE_WORDS = expandCategory('science', [
   ['spaceship', 'ยานอวกาศ', 'สเปซ-ชิป', 'hard', 'A2'],
   ['starlight', 'แสงดาว', 'สตาร์-ไลท์', 'hard', 'A2'],
   ['launch pad', 'ฐานปล่อยจรวด', 'ลอนช์ แพด', 'hard', 'B1'],
+  ['void', 'ห้วงอวกาศ', 'วอยด์', 'easy', 'B1'],
+  ['core', 'แกนกลาง', 'คอร์', 'easy', 'B1'],
+  ['ray', 'รังสีแสง', 'เรย์', 'easy', 'A2'],
+  ['venus', 'ดาวศุกร์', 'วี-นัส', 'medium', 'A2'],
+  ['saturn', 'ดาวเสาร์', 'แซท-เทิร์น', 'medium', 'A2'],
+  ['spark', 'ประกายไฟ', 'สปาร์ค', 'medium', 'A2'],
+  ['probe', 'ยานสำรวจ', 'โพรบ', 'medium', 'B1'],
+  ['asteroid', 'ดาวเคราะห์น้อย', 'แอส-เทอ-รอยด์', 'hard', 'B1'],
+  ['mission', 'ภารกิจอวกาศ', 'มิช-ชัน', 'hard', 'A2'],
+  ['horizon', 'เส้นขอบฟ้า', 'ฮอ-ไร-ซัน', 'hard', 'B1'],
 ]);
 
 // 6. Daily Life & Work (54 words)
@@ -385,6 +442,16 @@ const DAILY_WORDS = expandCategory('daily', [
   ['teamwork', 'การทำงานเป็นทีม', 'ทีม-เวิร์ค', 'hard', 'A2'],
   ['message', 'ข้อความ', 'เมส-เซจ', 'hard', 'A1'],
   ['thank you', 'ขอบคุณ', 'แต๊งก์ ยู', 'hard', 'Pre-A1'],
+  ['cook', 'ทำอาหาร', 'คุก', 'easy', 'Pre-A1'],
+  ['wash', 'ล้างทำความสะอาด', 'วอช', 'easy', 'Pre-A1'],
+  ['shop', 'ซื้อของ', 'ช็อป', 'easy', 'Pre-A1'],
+  ['lunch', 'อาหารกลางวัน', 'ลันช์', 'medium', 'Pre-A1'],
+  ['dinner', 'อาหารเย็น', 'ดิน-เนอร์', 'medium', 'Pre-A1'],
+  ['budget', 'งบประมาณ', 'บัด-เจ็ท', 'medium', 'B1'],
+  ['report', 'รายงาน', 'ริ-พอร์ท', 'medium', 'A2'],
+  ['routine', 'กิจวัตรประจำวัน', 'รู-ทีน', 'hard', 'A2'],
+  ['feedback', 'ข้อเสนอแนะ', 'ฟีด-แบ็ก', 'hard', 'B1'],
+  ['workshop', 'เวิร์กชอปฝึกปฏิบัติ', 'เวิร์ค-ช็อป', 'hard', 'B1'],
 ]);
 
 // 7. School & Tech (54 words)
@@ -443,6 +510,16 @@ const SCHOOL_WORDS = expandCategory('school', [
   ['language', 'ภาษา', 'แลง-กวิจ', 'hard', 'A1'],
   ['dictionary', 'พจนานุกรม', 'ดิก-ชัน-แน-รี', 'hard', 'A1'],
   ['vocabulary', 'คลังคำศัพท์', 'โว-แคบ-บิว-ลา-รี', 'hard', 'A2'],
+  ['desk', 'โต๊ะเรียน', 'เดสก์', 'easy', 'Pre-A1'],
+  ['bell', 'กระดิ่งโรงเรียน', 'เบลล์', 'easy', 'A1'],
+  ['data', 'ชุดข้อมูล', 'ดา-ต้า', 'easy', 'A2'],
+  ['voice', 'เสียงพูด', 'วอยซ์', 'medium', 'A1'],
+  ['audio', 'ไฟล์เสียง', 'ออ-ดิ-โอ', 'medium', 'A2'],
+  ['pixel', 'จุดพิกเซล', 'พิก-เซล', 'medium', 'B1'],
+  ['video', 'วิดีโอ', 'วิ-ดิ-โอ', 'medium', 'Pre-A1'],
+  ['speaker', 'ผู้พูด / ลำโพง', 'สปีค-เกอร์', 'hard', 'A2'],
+  ['science', 'วิทยาศาสตร์', 'ไซ-เอนซ์', 'hard', 'A1'],
+  ['history', 'ประวัติศาสตร์', 'ฮิส-ทอ-รี', 'hard', 'A1'],
 ]);
 
 // 8. Nature & Health (54 words)
@@ -501,6 +578,16 @@ const NATURE_WORDS = expandCategory('nature', [
   ['bandage', 'ผ้าพันแผล', 'แบน-ดิดจ์', 'hard', 'A2'],
   ['headache', 'อาการปวดหัว', 'เฮด-เอค', 'hard', 'A2'],
   ['symptom', 'อาการของโรค', 'ซิมพ์-ทัม', 'hard', 'B1'],
+  ['rose', 'ดอกกุหลาบ', 'โรส', 'easy', 'A1'],
+  ['pond', 'บ่อน้ำ', 'พอนด์', 'easy', 'A2'],
+  ['rest', 'พักผ่อนให้พอ', 'เรสต์', 'easy', 'A1'],
+  ['sunny', 'แดดจ้าสดใส', 'ซัน-นี', 'medium', 'Pre-A1'],
+  ['breeze', 'สายลมอ่อนๆ', 'บรีซ', 'medium', 'B1'],
+  ['hiking', 'เดินป่าปีนเขา', 'ไฮ-คิง', 'medium', 'A2'],
+  ['energy', 'พลังกายสดใส', 'เอ็น-เนอร์-จี', 'medium', 'A2'],
+  ['wellness', 'สุขภาวะที่ดี', 'เวล-เนส', 'hard', 'B1'],
+  ['recycle', 'รีไซเคิล', 'รี-ไซ-เคิล', 'hard', 'A2'],
+  ['sunrise', 'พระอาทิตย์ขึ้น', 'ซัน-ไรส์', 'hard', 'A2'],
 ]);
 
 export const ROCKET_VOCAB_BANK: RocketWordEntry[] = [
@@ -545,4 +632,366 @@ export const ROCKET_POWERUP_WORDS: PowerUpWordDef[] = [
 export function findRocketVocabEntry(word: string): RocketWordEntry | undefined {
   const clean = word.trim().toLowerCase();
   return ROCKET_VOCAB_BANK.find((w) => w.word.toLowerCase() === clean);
+}
+
+interface StageBlueprint {
+  titleTh: string;
+  titleEn: string;
+  subtitleTh: string;
+  category: Exclude<RocketCategoryId, 'all'>;
+  cefrLevel: CefrLevel;
+  difficultyBias: RocketDifficultyId;
+  wordCount: number;
+  timePerWordSec: number;
+  bossWord: VoiceRocketBossWord;
+}
+
+const VOICE_STAGE_BLUEPRINTS: StageBlueprint[] = [
+  {
+    titleTh: 'ด่าน 1: สัตว์น้อยเพื่อนรัก',
+    titleEn: 'Stage 1: Pet Launchpad',
+    subtitleTh: 'เริ่มต้นฝึกออกเสียงคำสั้น 1 พยางค์รอบตัว',
+    category: 'animals',
+    cefrLevel: 'Pre-A1',
+    difficultyBias: 'easy',
+    wordCount: 8,
+    timePerWordSec: 18,
+    bossWord: { word: 'happy cat', th: 'แมวแสนสุข', karaokeTh: 'แฮป-พี แคท', cefrLevel: 'Pre-A1' },
+  },
+  {
+    titleTh: 'ด่าน 2: อาหารเช้าพลังเต็มถัง',
+    titleEn: 'Stage 2: Breakfast Orbit',
+    subtitleTh: 'ออกเสียงชื่ออาหารและเครื่องดื่มยอดฮิต',
+    category: 'food',
+    cefrLevel: 'Pre-A1',
+    difficultyBias: 'easy',
+    wordCount: 8,
+    timePerWordSec: 18,
+    bossWord: { word: 'fresh water', th: 'น้ำดื่มสดชื่น', karaokeTh: 'เฟรช วอ-เทอร์', cefrLevel: 'Pre-A1' },
+  },
+  {
+    titleTh: 'ด่าน 3: เริ่มต้นออกเดินทาง',
+    titleEn: 'Stage 3: First Journey',
+    subtitleTh: 'ยานพาหนะและทิศทางพื้นฐานก่อนขึ้นบิน',
+    category: 'travel',
+    cefrLevel: 'Pre-A1',
+    difficultyBias: 'easy',
+    wordCount: 8,
+    timePerWordSec: 17,
+    bossWord: { word: 'city bus', th: 'รถบัสประจำเมือง', karaokeTh: 'ซิ-ตี บัส', cefrLevel: 'Pre-A1' },
+  },
+  {
+    titleTh: 'ด่าน 4: ความรู้สึกแสนดี',
+    titleEn: 'Stage 4: Kind Hearts',
+    subtitleTh: 'คำคุณศัพท์บอกอารมณ์และความรู้สึกเชิงบวก',
+    category: 'emotions',
+    cefrLevel: 'Pre-A1',
+    difficultyBias: 'easy',
+    wordCount: 8,
+    timePerWordSec: 17,
+    bossWord: { word: 'very happy', th: 'มีความสุขมาก', karaokeTh: 'เว-รี แฮป-พี', cefrLevel: 'Pre-A1' },
+  },
+  {
+    titleTh: 'ด่าน 5: ท้องฟ้าและดวงดาว',
+    titleEn: 'Stage 5: Starlight Gate',
+    subtitleTh: 'ก้าวแรกสู่อวกาศด้วยคำศัพท์ดวงอาทิตย์และดวงจันทร์',
+    category: 'science',
+    cefrLevel: 'Pre-A1',
+    difficultyBias: 'easy',
+    wordCount: 8,
+    timePerWordSec: 17,
+    bossWord: { word: 'bright star', th: 'ดวงดาวสว่างไสว', karaokeTh: 'ไบรท์ สตาร์', cefrLevel: 'A1' },
+  },
+  {
+    titleTh: 'ด่าน 6: กิจวัตรแสนสนุก',
+    titleEn: 'Stage 6: Morning Routine',
+    subtitleTh: 'คำศัพท์ที่บ้านและการทำงานประจำวัน',
+    category: 'daily',
+    cefrLevel: 'Pre-A1',
+    difficultyBias: 'easy',
+    wordCount: 8,
+    timePerWordSec: 16,
+    bossWord: { word: 'good morning', th: 'อรุณสวัสดิ์', karaokeTh: 'กู๊ด มอร์-นิ่ง', cefrLevel: 'Pre-A1' },
+  },
+  {
+    titleTh: 'ด่าน 7: ห้องเรียนหรรษา',
+    titleEn: 'Stage 7: Classroom Boost',
+    subtitleTh: 'คำศัพท์อุปกรณ์การเรียนและเทคโนโลยีเบื้องต้น',
+    category: 'school',
+    cefrLevel: 'A1',
+    difficultyBias: 'easy',
+    wordCount: 8,
+    timePerWordSec: 16,
+    bossWord: { word: 'read a book', th: 'อ่านหนังสือ', karaokeTh: 'รีด อะ บุ๊ก', cefrLevel: 'Pre-A1' },
+  },
+  {
+    titleTh: 'ด่าน 8: สายลมและป่าเขียว',
+    titleEn: 'Stage 8: Green Breeze',
+    subtitleTh: 'ธรรมชาติ อากาศ และการดูแลตัวเองเบื้องต้น',
+    category: 'nature',
+    cefrLevel: 'A1',
+    difficultyBias: 'easy',
+    wordCount: 8,
+    timePerWordSec: 16,
+    bossWord: { word: 'green tree', th: 'ต้นไม้สีเขียว', karaokeTh: 'กรีน ทรี', cefrLevel: 'Pre-A1' },
+  },
+  {
+    titleTh: 'ด่าน 9: ตะลุยซาฟารี 2 พยางค์',
+    titleEn: 'Stage 9: Wild Safari',
+    subtitleTh: 'ฝึกออกเสียงสัตว์ป่าและสัตว์ทะเลระดับกลาง',
+    category: 'animals',
+    cefrLevel: 'A1',
+    difficultyBias: 'medium',
+    wordCount: 9,
+    timePerWordSec: 16,
+    bossWord: { word: 'sea turtle', th: 'เต่าทะเล', karaokeTh: 'ซี เทอร์-เทิล', cefrLevel: 'A2' },
+  },
+  {
+    titleTh: 'ด่าน 10: คาเฟ่และของหวาน',
+    titleEn: 'Stage 10: Nebula Bakery',
+    subtitleTh: 'สั่งกาแฟ ขนมปัง และผลไม้อร่อยๆ ด้วยเสียงของคุณ',
+    category: 'food',
+    cefrLevel: 'A1',
+    difficultyBias: 'medium',
+    wordCount: 9,
+    timePerWordSec: 16,
+    bossWord: { word: 'ice cream', th: 'ไอศกรีมเย็นฉ่ำ', karaokeTh: 'ไอซ์ ครีม', cefrLevel: 'Pre-A1' },
+  },
+  {
+    titleTh: 'ด่าน 11: สถานีรถไฟความเร็วแสง',
+    titleEn: 'Stage 11: Cosmic Express',
+    subtitleTh: 'คำศัพท์การซื้อตั๋ว โรงแรม และรถไฟใต้ดิน',
+    category: 'travel',
+    cefrLevel: 'A1',
+    difficultyBias: 'medium',
+    wordCount: 9,
+    timePerWordSec: 15,
+    bossWord: { word: 'bus stop', th: 'ป้ายรถประจำทาง', karaokeTh: 'บัส สต็อป', cefrLevel: 'A1' },
+  },
+  {
+    titleTh: 'ด่าน 12: พลังใจนักบินอวกาศ',
+    titleEn: 'Stage 12: Brave Pilot',
+    subtitleTh: 'แสดงบุคลิกภาพและความกล้าหาญอย่างมั่นใจ',
+    category: 'emotions',
+    cefrLevel: 'A1',
+    difficultyBias: 'medium',
+    wordCount: 9,
+    timePerWordSec: 15,
+    bossWord: { word: 'calm and brave', th: 'สงบและกล้าหาญ', karaokeTh: 'คาล์ม แอนด์ เบรฟ', cefrLevel: 'A2' },
+  },
+  {
+    titleTh: 'ด่าน 13: วงโคจรดาวเคราะห์',
+    titleEn: 'Stage 13: Planetary Ring',
+    subtitleTh: 'ดาวเคราะห์ จรวด และพลังงานแสงเลเซอร์',
+    category: 'science',
+    cefrLevel: 'A2',
+    difficultyBias: 'medium',
+    wordCount: 9,
+    timePerWordSec: 15,
+    bossWord: { word: 'solar system', th: 'ระบบสุริยะ', karaokeTh: 'โซ-ลาร์ ซิส-เทม', cefrLevel: 'A2' },
+  },
+  {
+    titleTh: 'ด่าน 14: ทีมเวิร์กประจำสถานี',
+    titleEn: 'Stage 14: Orbit Office',
+    subtitleTh: 'พูดคำศัพท์การทำงาน นาฬิกา และการวางแผน',
+    category: 'daily',
+    cefrLevel: 'A2',
+    difficultyBias: 'medium',
+    wordCount: 9,
+    timePerWordSec: 15,
+    bossWord: { word: 'thank you', th: 'ขอบคุณมากๆ', karaokeTh: 'แต๊งก์ ยู', cefrLevel: 'Pre-A1' },
+  },
+  {
+    titleTh: 'ด่าน 15: นักเขียนโค้ดอวกาศ',
+    titleEn: 'Stage 15: Digital Academy',
+    subtitleTh: 'ฝึกพูดคำศัพท์หน้าจอ แล็ปท็อป และการเขียนโค้ด',
+    category: 'school',
+    cefrLevel: 'A2',
+    difficultyBias: 'medium',
+    wordCount: 9,
+    timePerWordSec: 15,
+    bossWord: { word: 'voice message', th: 'ข้อความเสียง', karaokeTh: 'วอยซ์ เมส-เซจ', cefrLevel: 'A2' },
+  },
+  {
+    titleTh: 'ด่าน 16: มหาสมุทรและพายุ',
+    titleEn: 'Stage 16: Ocean Horizon',
+    subtitleTh: 'คำศัพท์แม่น้ำ มหาสมุทร และอาการดูแลสุขภาพ',
+    category: 'nature',
+    cefrLevel: 'A2',
+    difficultyBias: 'medium',
+    wordCount: 9,
+    timePerWordSec: 14,
+    bossWord: { word: 'deep ocean', th: 'มหาสมุทรอันกว้างใหญ่', karaokeTh: 'ดีพ โอ-เชิน', cefrLevel: 'A2' },
+  },
+  {
+    titleTh: 'ด่าน 17: อาณาจักรสัตว์หายาก',
+    titleEn: 'Stage 17: Wildlife Galaxy',
+    subtitleTh: 'ท้าทายคำศัพท์สัตว์หลายพยางค์ออกเสียงให้เป๊ะ',
+    category: 'animals',
+    cefrLevel: 'A2',
+    difficultyBias: 'hard',
+    wordCount: 9,
+    timePerWordSec: 14,
+    bossWord: { word: 'polar bear', th: 'หมีขั้วโลก', karaokeTh: 'โพ-ลาร์ แบร์', cefrLevel: 'A2' },
+  },
+  {
+    titleTh: 'ด่าน 18: ภัตตาคารดาวอังคาร',
+    titleEn: 'Stage 18: Gourmet Starship',
+    subtitleTh: 'สตรอว์เบอร์รี ช็อกโกแลต และโภชนาการระดับสูง',
+    category: 'food',
+    cefrLevel: 'A2',
+    difficultyBias: 'hard',
+    wordCount: 9,
+    timePerWordSec: 14,
+    bossWord: { word: 'chocolate cake', th: 'เค้กช็อกโกแลต', karaokeTh: 'ช็อก-โก-แลต เค้ก', cefrLevel: 'A2' },
+  },
+  {
+    titleTh: 'ด่าน 19: ท่าอากาศยานกาแล็กซี',
+    titleEn: 'Stage 19: Galactic Airport',
+    subtitleTh: 'หนังสือเดินทาง เที่ยวบิน และจุดหมายปลายทาง',
+    category: 'travel',
+    cefrLevel: 'B1',
+    difficultyBias: 'hard',
+    wordCount: 9,
+    timePerWordSec: 14,
+    bossWord: { word: 'boarding pass', th: 'บัตรขึ้นเครื่อง', karaokeTh: 'บอร์ด-ดิง พาส', cefrLevel: 'B1' },
+  },
+  {
+    titleTh: 'ด่าน 20: จิตใจผู้บัญชาการ',
+    titleEn: 'Stage 20: Empathy Nova',
+    subtitleTh: 'คำศัพท์อารมณ์ลึกซึ้งและความคิดสร้างสรรค์ระดับ B1',
+    category: 'emotions',
+    cefrLevel: 'B1',
+    difficultyBias: 'hard',
+    wordCount: 9,
+    timePerWordSec: 14,
+    bossWord: { word: 'stay confident', th: 'จงมั่นใจเข้าไว้', karaokeTh: 'สเตย์ คอน-ฟิ-เดนท์', cefrLevel: 'B1' },
+  },
+  {
+    titleTh: 'ด่าน 21: ห้องทดลองจักรวาล',
+    titleEn: 'Stage 21: Deep Cosmos Lab',
+    subtitleTh: 'แรงโน้มถ่วง ดาวเทียม และการทดลองวิทยาศาสตร์',
+    category: 'science',
+    cefrLevel: 'B1',
+    difficultyBias: 'hard',
+    wordCount: 9,
+    timePerWordSec: 13,
+    bossWord: { word: 'launch pad', th: 'ฐานปล่อยจรวด', karaokeTh: 'ลอนช์ แพด', cefrLevel: 'B1' },
+  },
+  {
+    titleTh: 'ด่าน 22: ภารกิจระดับมืออาชีพ',
+    titleEn: 'Stage 22: Pro Mission Control',
+    subtitleTh: 'ตารางประชุม ข้อเสนอแนะ และการทำงานเป็นทีม',
+    category: 'daily',
+    cefrLevel: 'B1',
+    difficultyBias: 'hard',
+    wordCount: 9,
+    timePerWordSec: 13,
+    bossWord: { word: 'great teamwork', th: 'ทีมเวิร์กยอดเยี่ยม', karaokeTh: 'เกรท ทีม-เวิร์ค', cefrLevel: 'B1' },
+  },
+  {
+    titleTh: 'ด่าน 23: นักปราชญ์ภาษาโลก',
+    titleEn: 'Stage 23: Polyglot Nebula',
+    subtitleTh: 'คลังคำศัพท์ พจนานุกรม และความรู้สากล',
+    category: 'school',
+    cefrLevel: 'B1',
+    difficultyBias: 'hard',
+    wordCount: 9,
+    timePerWordSec: 13,
+    bossWord: { word: 'english practice', th: 'ฝึกฝนภาษาอังกฤษ', karaokeTh: 'อิง-ลิช แพรค-ทิส', cefrLevel: 'B1' },
+  },
+  {
+    titleTh: 'ด่าน 24: ผู้พิทักษ์โลกสีเขียว',
+    titleEn: 'Stage 24: Biosphere Guardian',
+    subtitleTh: 'ด่านบอสใหญ่ธรรมชาติ สุขภาพ และภูมิอากาศโลก',
+    category: 'nature',
+    cefrLevel: 'B1',
+    difficultyBias: 'hard',
+    wordCount: 9,
+    timePerWordSec: 13,
+    bossWord: { word: 'healthy planet', th: 'โลกที่แข็งแรงสดใส', karaokeTh: 'เฮล-ที แพล-เน็ท', cefrLevel: 'B1' },
+  },
+];
+
+function selectStageWords(
+  category: Exclude<RocketCategoryId, 'all'>,
+  difficulty: RocketDifficultyId,
+  count: number,
+  seedOffset: number
+): RocketWordEntry[] {
+  const inCat = ROCKET_VOCAB_BANK.filter((w) => w.category === category);
+  const primary = inCat.filter((w) => w.difficulty === difficulty);
+  const fallback = inCat.filter((w) => w.difficulty !== difficulty);
+  const ordered = [...primary, ...fallback];
+
+  const picked: RocketWordEntry[] = [];
+  const used = new Set<string>();
+  for (let i = 0; i < ordered.length && picked.length < count; i += 1) {
+    const candidate = ordered[(i + seedOffset) % ordered.length];
+    if (!used.has(candidate.word.toLowerCase())) {
+      used.add(candidate.word.toLowerCase());
+      picked.push(candidate);
+    }
+  }
+  return picked;
+}
+
+export const VOICE_ROCKET_STAGES: VoiceRocketStageDef[] = VOICE_STAGE_BLUEPRINTS.map((bp, idx) => ({
+  stageNumber: idx + 1,
+  titleTh: bp.titleTh,
+  titleEn: bp.titleEn,
+  subtitleTh: bp.subtitleTh,
+  category: bp.category,
+  cefrLevel: bp.cefrLevel,
+  timePerWordSec: bp.timePerWordSec,
+  words: selectStageWords(bp.category, bp.difficultyBias, bp.wordCount, idx * 5),
+  bossWord: bp.bossWord,
+  rewardExp: 70 + idx * 14,
+  rewardCoins: 45 + idx * 9,
+}));
+
+const ENDLESS_BOSS_BANK: VoiceRocketBossWord[] = [
+  { word: 'emergency exit', th: 'ทางออกฉุกเฉิน', karaokeTh: 'อิ-เมอร์-เจน-ซี เอ็ก-ซิท', cefrLevel: 'B1' },
+  { word: 'galaxy explorer', th: 'นักสำรวจกาแล็กซี', karaokeTh: 'แก-แล็ก-ซี เอ็กซ์-พลอ-เรอร์', cefrLevel: 'B1' },
+  { word: 'clean energy', th: 'พลังงานสะอาด', karaokeTh: 'คลีน เอ็น-เนอร์-จี', cefrLevel: 'B1' },
+  { word: 'morning sunshine', th: 'แสงแดดยามเช้า', karaokeTh: 'มอร์-นิ่ง ซัน-ไชน์', cefrLevel: 'A2' },
+  { word: 'space station', th: 'สถานีอวกาศ', karaokeTh: 'สเปซ สเต-ชัน', cefrLevel: 'B1' },
+  { word: 'speak clearly', th: 'พูดให้ชัดเจน', karaokeTh: 'สปีค เคลียร์-ลี', cefrLevel: 'B1' },
+];
+
+export function getVoiceStageConfig(stageNumber: number): VoiceRocketStageDef {
+  const safeStage = Math.max(1, Math.floor(stageNumber));
+  if (safeStage <= VOICE_ROCKET_STAGES.length) {
+    return VOICE_ROCKET_STAGES[safeStage - 1];
+  }
+
+  // Endless Stage 25+ dynamic scaling across all 512+ words
+  const extraIdx = safeStage - VOICE_ROCKET_STAGES.length - 1;
+  const catOrder: Exclude<RocketCategoryId, 'all'>[] = [
+    'science',
+    'travel',
+    'food',
+    'daily',
+    'emotions',
+    'school',
+    'nature',
+    'animals',
+  ];
+  const category = catOrder[extraIdx % catOrder.length];
+  const difficulty: RocketDifficultyId = extraIdx % 3 === 0 ? 'medium' : 'hard';
+  const words = selectStageWords(category, difficulty, 9, safeStage * 7);
+  const bossWord = ENDLESS_BOSS_BANK[extraIdx % ENDLESS_BOSS_BANK.length];
+  return {
+    stageNumber: safeStage,
+    titleTh: `ด่านอวกาศไร้ขีดจำกัด ${safeStage}`,
+    titleEn: `Endless Sector ${safeStage}`,
+    subtitleTh: 'ภารกิจพูดคำศัพท์ท้าทายต่อเนื่อง (คลัง 510+ คำ)',
+    category,
+    cefrLevel: 'B1',
+    timePerWordSec: Math.max(10, 13 - Math.floor(extraIdx / 4)),
+    words,
+    bossWord,
+    rewardExp: 390 + extraIdx * 20,
+    rewardCoins: 260 + extraIdx * 15,
+  };
 }

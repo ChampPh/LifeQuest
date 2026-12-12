@@ -184,10 +184,85 @@ export interface RocketStats {
   weakWords: string[];
 }
 
+export interface VoiceRocketBossWord {
+  word: string;
+  th: string;
+  karaokeTh: string;
+  cefrLevel: CefrLevel;
+}
+
+export interface VoiceRocketStageDef {
+  stageNumber: number;
+  titleTh: string;
+  titleEn: string;
+  subtitleTh: string;
+  category: RocketCategoryId;
+  cefrLevel: CefrLevel;
+  timePerWordSec: number;
+  words: RocketWordEntry[];
+  bossWord: VoiceRocketBossWord;
+  rewardExp: number;
+  rewardCoins: number;
+}
+
+export interface VoiceRocketRunRecord {
+  id: string;
+  playedAt: string;
+  stageNumber: number;
+  stageTitleTh: string;
+  starsEarned: number;
+  cleared: boolean;
+  score: number;
+  wordsSpoken: number;
+  totalWords: number;
+  accuracyPct: number;
+  maxCombo: number;
+  reviewWords: string[];
+}
+
+export interface VoiceRocketStats {
+  highestUnlockedStage: number;
+  stageStars: Record<string, number>;
+  highScore: number;
+  bestAccuracy: number;
+  bestCombo: number;
+  totalRuns: number;
+  totalSpokenWords: number;
+  recentRuns: VoiceRocketRunRecord[];
+  practiceWords: string[];
+}
+
+export type ZombieInputMode = 'type' | 'voice';
+
+export interface ZombieRunRecord {
+  id: string;
+  playedAt: string;
+  inputMode: ZombieInputMode;
+  category: RocketCategoryId;
+  difficulty: RocketDifficultyId;
+  waveReached: number;
+  score: number;
+  zombiesDefeated: number;
+  accuracyPct: number;
+  maxCombo: number;
+  reviewWords: string[];
+}
+
+export interface ZombieStats {
+  highScore: number;
+  bestWave: number;
+  bestAccuracy: number;
+  bestCombo: number;
+  totalRuns: number;
+  totalDefeated: number;
+  recentRuns: ZombieRunRecord[];
+  weakWords: string[];
+}
+
 export interface StudyActivityEntry {
   id: string;
   timestamp: string;
-  kind: 'quest' | 'roleplay' | 'srs' | 'rocket' | 'prop';
+  kind: 'quest' | 'roleplay' | 'srs' | 'rocket' | 'voice-rocket' | 'zombie' | 'prop';
   titleTh: string;
   titleEn: string;
   expEarned: number;
@@ -221,6 +296,8 @@ export interface PlayerProfile {
   flashcardMastery: Record<string, 'learning' | 'mastered'>;
   srsProgress: Record<string, SrsCardProgress>;
   rocketStats: RocketStats;
+  voiceRocketStats: VoiceRocketStats;
+  zombieStats: ZombieStats;
   studyLog: StudyActivityEntry[];
   streakDays: number;
   lastStudyDate: string;

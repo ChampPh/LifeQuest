@@ -90,8 +90,10 @@ function createPlanetTexture(baseHex: string, stripeHex: string): THREE.CanvasTe
 export function createRocketSpaceEngine(
   container: HTMLElement,
   initialQuality: GraphicsQualityId,
-  initialReducedMotion: boolean
+  initialReducedMotion: boolean,
+  themeVariant: 'arcade' | 'voice' = 'arcade'
 ): RocketSpaceEngineApi {
+  const isVoiceTheme = themeVariant === 'voice';
   const isSoftwareGl = detectSoftwareWebGL();
   const w = Math.max(container.clientWidth || 800, 320);
   const h = Math.max(container.clientHeight || 560, 320);
@@ -103,8 +105,9 @@ export function createRocketSpaceEngine(
   };
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#070D19');
-  scene.fog = new THREE.FogExp2('#070D19', 0.016);
+  const bgHex = isVoiceTheme ? '#0B0924' : '#070D19';
+  scene.background = new THREE.Color(bgHex);
+  scene.fog = new THREE.FogExp2(bgHex, 0.016);
 
   const camera = new THREE.PerspectiveCamera(54, w / h, 0.1, 140);
   camera.position.set(0, 1.4, 9.8);
@@ -134,12 +137,16 @@ export function createRocketSpaceEngine(
   pmrem.dispose();
 
   // 3-point space lighting rig
-  const hemi = new THREE.HemisphereLight('#7DD3FC', '#1E1B4B', 0.95);
+  const hemi = new THREE.HemisphereLight(
+    isVoiceTheme ? '#6EE7B7' : '#7DD3FC',
+    isVoiceTheme ? '#311042' : '#1E1B4B',
+    0.95
+  );
   const keyLight = new THREE.DirectionalLight('#FFF7E6', 2.1);
   keyLight.position.set(6, 9, 8);
-  const rimLight = new THREE.DirectionalLight('#38BDF8', 1.45);
+  const rimLight = new THREE.DirectionalLight(isVoiceTheme ? '#10B981' : '#38BDF8', 1.45);
   rimLight.position.set(-7, -3, -6);
-  const thrusterLight = new THREE.PointLight('#38BDF8', 2.4, 9);
+  const thrusterLight = new THREE.PointLight(isVoiceTheme ? '#10B981' : '#38BDF8', 2.4, 9);
   thrusterLight.position.set(0, -3.5, 0.4);
   scene.add(hemi, keyLight, rimLight, thrusterLight);
 
@@ -171,7 +178,7 @@ export function createRocketSpaceEngine(
   const streakGeo = track(new THREE.CylinderGeometry(0.012, 0.012, 1.4, 5));
   const streakMat = track(
     new THREE.MeshBasicMaterial({
-      color: '#38BDF8',
+      color: isVoiceTheme ? '#34D399' : '#38BDF8',
       transparent: true,
       opacity: 0.45,
       blending: THREE.AdditiveBlending,
@@ -191,8 +198,18 @@ export function createRocketSpaceEngine(
   scene.add(streakInst);
 
   // --- Drifting Nebulae & Passing 3D Planets ---
-  const nebTex1 = track(createNebulaTexture('rgba(56, 189, 248, 0.34)', 'rgba(99, 102, 241, 0.14)'));
-  const nebTex2 = track(createNebulaTexture('rgba(244, 114, 182, 0.25)', 'rgba(139, 92, 246, 0.12)'));
+  const nebTex1 = track(
+    createNebulaTexture(
+      isVoiceTheme ? 'rgba(16, 185, 129, 0.34)' : 'rgba(56, 189, 248, 0.34)',
+      isVoiceTheme ? 'rgba(245, 158, 11, 0.14)' : 'rgba(99, 102, 241, 0.14)'
+    )
+  );
+  const nebTex2 = track(
+    createNebulaTexture(
+      isVoiceTheme ? 'rgba(139, 92, 246, 0.28)' : 'rgba(244, 114, 182, 0.25)',
+      isVoiceTheme ? 'rgba(52, 211, 153, 0.12)' : 'rgba(139, 92, 246, 0.12)'
+    )
+  );
   const nebPlaneGeo = track(new THREE.PlaneGeometry(24, 24));
   const neb1 = new THREE.Mesh(
     nebPlaneGeo,
@@ -270,21 +287,21 @@ export function createRocketSpaceEngine(
   );
   const noseMat = track(
     new THREE.MeshPhysicalMaterial({
-      color: '#0EA5E9',
+      color: isVoiceTheme ? '#10B981' : '#0EA5E9',
       metalness: 0.55,
       roughness: 0.22,
       clearcoat: 0.9,
-      emissive: '#0284C7',
-      emissiveIntensity: 0.18,
+      emissive: isVoiceTheme ? '#059669' : '#0284C7',
+      emissiveIntensity: 0.2,
     })
   );
   const finMat = track(
     new THREE.MeshStandardMaterial({
-      color: '#0284C7',
+      color: isVoiceTheme ? '#059669' : '#0284C7',
       metalness: 0.65,
       roughness: 0.28,
-      emissive: '#06B6D4',
-      emissiveIntensity: 0.22,
+      emissive: isVoiceTheme ? '#34D399' : '#06B6D4',
+      emissiveIntensity: 0.24,
     })
   );
   const trimMat = track(
@@ -293,7 +310,7 @@ export function createRocketSpaceEngine(
       metalness: 0.92,
       roughness: 0.16,
       emissive: '#F59E0B',
-      emissiveIntensity: 0.15,
+      emissiveIntensity: 0.18,
     })
   );
   const darkMetalMat = track(
@@ -305,11 +322,11 @@ export function createRocketSpaceEngine(
   );
   const visorMat = track(
     new THREE.MeshPhysicalMaterial({
-      color: '#38BDF8',
+      color: isVoiceTheme ? '#FBBF24' : '#38BDF8',
       metalness: 0.15,
       roughness: 0.08,
       clearcoat: 1.0,
-      emissive: '#06B6D4',
+      emissive: isVoiceTheme ? '#F59E0B' : '#06B6D4',
       emissiveIntensity: 0.45,
     })
   );
@@ -627,13 +644,13 @@ export function createRocketSpaceEngine(
 
     // Rocket Morph Visuals
     if (morphTier === 0) {
-      finMat.color.set('#0284C7');
-      finMat.emissive.set('#06B6D4');
+      finMat.color.set(isVoiceTheme ? '#059669' : '#0284C7');
+      finMat.emissive.set(isVoiceTheme ? '#34D399' : '#06B6D4');
       finMat.emissiveIntensity = 0.25;
-      hullMat.color.set('#E2E8F0');
+      hullMat.color.set(isVoiceTheme ? '#ECFDF5' : '#E2E8F0');
       hullMat.emissive.set('#000000');
-      flameOuterMat.color.set('#38BDF8');
-      thrusterLight.color.set('#38BDF8');
+      flameOuterMat.color.set(isVoiceTheme ? '#10B981' : '#38BDF8');
+      thrusterLight.color.set(isVoiceTheme ? '#34D399' : '#38BDF8');
       auraRingMat.opacity = THREE.MathUtils.damp(auraRingMat.opacity, 0, 6, delta);
     } else if (morphTier === 1) {
       finMat.color.set('#F97316');
