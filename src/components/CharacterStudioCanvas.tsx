@@ -113,10 +113,10 @@ export function CharacterStudioCanvas({
     pmremGenerator.dispose();
 
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 50);
-    camera.position.set(0, 1.35, 3.6);
+    camera.position.set(0, 1.42, 3.85);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.92, 0);
+    controls.target.set(0, 0.98, 0);
     controls.enablePan = false;
     controls.enableZoom = false;
     controls.minPolarAngle = Math.PI * 0.25;
@@ -232,19 +232,20 @@ export function CharacterStudioCanvas({
           elapsed,
           false,
           false,
-          reducedMotionRef.current
+          reducedMotionRef.current,
+          delta
         );
       }
 
       // Smooth focus target & zoom (Face close-up vs Full Body)
       const isFace = focusTargetRef.current === 'face';
       const heightFactor = (appearanceRef.current.height || 100) / 100;
-      const desiredTargetY = isFace ? 1.36 * heightFactor : 0.92;
+      const desiredTargetY = isFace ? 1.56 * heightFactor : 0.98;
       controls.target.y = THREE.MathUtils.damp(controls.target.y, desiredTargetY, 8, delta);
 
       const desiredDist = isFace
-        ? 1.55
-        : THREE.MathUtils.mapLinear(targetZoomRef.current, 80, 130, 4.3, 2.55);
+        ? 1.5
+        : THREE.MathUtils.mapLinear(targetZoomRef.current, 80, 130, 4.5, 2.75);
       baseDir.copy(camera.position).sub(controls.target);
       const currentDist = baseDir.length();
       if (currentDist > 0.001) {

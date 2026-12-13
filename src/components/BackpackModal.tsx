@@ -149,7 +149,7 @@ export function BackpackModal({
                 th: `ทบทวน SRS (${dueWords.length})`,
                 en: `SRS (${dueWords.length})`,
               },
-              { id: 'travel', th: 'วาร์ป 7 โซน', en: '7 Zones' },
+              { id: 'travel', th: `วาร์ป ${TOWN_ZONES.length} โซน`, en: `${TOWN_ZONES.length} Zones` },
               { id: 'wordbook', th: 'คำที่เก็บได้', en: 'Collected' },
               { id: 'quests', th: 'ภารกิจ', en: 'Quests' },
             ] as const
@@ -359,7 +359,7 @@ export function BackpackModal({
           </div>
         )}
 
-        {/* Tab 1: 7-Zone Fast Travel */}
+        {/* Tab 1: 9-Zone Fast Travel */}
         {tab === 'travel' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {TOWN_ZONES.map((zone) => {

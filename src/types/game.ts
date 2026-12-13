@@ -334,7 +334,16 @@ export interface CharacterPreset {
 }
 
 export type NpcId = 'emma' | 'leo' | 'maya' | 'may' | 'arthur' | 'alice' | 'mayor';
-export type ZoneId = 'plaza' | 'academy' | 'cafe' | 'park' | 'market' | 'station' | 'clinic';
+export type ZoneId =
+  | 'plaza'
+  | 'academy'
+  | 'cafe'
+  | 'park'
+  | 'market'
+  | 'station'
+  | 'clinic'
+  | 'waterfront'
+  | 'harbor';
 
 export interface TownZoneDefinition {
   id: ZoneId;
@@ -365,7 +374,11 @@ export type WorldPropKind =
   | 'clock-post'
   | 'first-aid'
   | 'ambulance-cone'
-  | 'fountain-plaque';
+  | 'fountain-plaque'
+  | 'splash-fountain'
+  | 'boardwalk-sign'
+  | 'lighthouse-plaque'
+  | 'sailboat-helm';
 
 export interface WorldPropDefinition {
   id: string;
