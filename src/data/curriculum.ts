@@ -12,6 +12,20 @@ import {
   STITCH_IMAGES,
 } from './assets';
 import { ROCKET_VOCAB_BANK, VOICE_ROCKET_STAGES } from './rocketVocab';
+import type { AccessibilitySettings } from '../types/game';
+
+export const DEFAULT_ACCESSIBILITY: AccessibilitySettings = {
+  visualCaptions: true,
+  largeText: false,
+  reducedMotion: false,
+  soundEnabled: true,
+  deafFriendlyMode: false,
+  visualSoundRadar: false,
+  hapticFeedback: true,
+  readerPacing: false,
+  highContrast: false,
+  colorVisionMode: 'standard',
+};
 
 export const DEFAULT_ROCKET_STATS = {
   highScore: 0,
@@ -554,11 +568,7 @@ export const STARTER_PROFILES: PlayerProfile[] = [
     uiScale: 'normal',
     graphicsQuality: 'auto',
     accessibility: {
-      visualCaptions: true,
-      largeText: false,
-      reducedMotion: false,
-      soundEnabled: true,
-      deafFriendlyMode: false,
+      ...DEFAULT_ACCESSIBILITY,
     },
     appearance: {
       ...DEFAULT_APPEARANCE,
@@ -609,11 +619,7 @@ export const STARTER_PROFILES: PlayerProfile[] = [
     uiScale: 'normal',
     graphicsQuality: 'auto',
     accessibility: {
-      visualCaptions: true,
-      largeText: false,
-      reducedMotion: false,
-      soundEnabled: true,
-      deafFriendlyMode: false,
+      ...DEFAULT_ACCESSIBILITY,
     },
     appearance: {
       ...DEFAULT_APPEARANCE,
@@ -672,11 +678,13 @@ export const STARTER_PROFILES: PlayerProfile[] = [
     uiScale: 'large',
     graphicsQuality: 'auto',
     accessibility: {
-      visualCaptions: true,
+      ...DEFAULT_ACCESSIBILITY,
       largeText: true,
-      reducedMotion: false,
       soundEnabled: false,
       deafFriendlyMode: true,
+      visualSoundRadar: true,
+      hapticFeedback: true,
+      readerPacing: true,
     },
     appearance: {
       ...DEFAULT_APPEARANCE,

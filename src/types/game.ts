@@ -106,12 +106,32 @@ export interface CharacterAppearance {
   pose: AvatarPoseId;
 }
 
+export type ColorVisionMode = 'standard' | 'universal-cb' | 'deuteranopia' | 'tritanopia';
+export type RadarDirection = 'left' | 'right' | 'center';
+export type SoundRadarCategory = 'hit' | 'danger' | 'boss' | 'powerup' | 'voice' | 'reward';
+
+export interface SoundRadarCue {
+  id: string;
+  category: SoundRadarCategory;
+  direction: RadarDirection;
+  labelTh: string;
+  labelEn: string;
+  subText?: string;
+  intensity?: 'low' | 'medium' | 'high';
+  createdAt: number;
+}
+
 export interface AccessibilitySettings {
   visualCaptions: boolean;
   largeText: boolean;
   reducedMotion: boolean;
   soundEnabled: boolean;
   deafFriendlyMode: boolean;
+  visualSoundRadar: boolean;
+  hapticFeedback: boolean;
+  readerPacing: boolean;
+  highContrast: boolean;
+  colorVisionMode: ColorVisionMode;
 }
 
 export type VocabCategoryId =

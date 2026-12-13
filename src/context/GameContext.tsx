@@ -15,6 +15,7 @@ import type {
   RocketRunRecord,
   ScreenId,
   ShopItemDefinition,
+  SoundRadarCue,
   SrsCardProgress,
   SrsGradeId,
   StartingLevel,
@@ -33,11 +34,13 @@ import {
   STITCH_IMAGES,
 } from '../data/assets';
 import {
+  DEFAULT_ACCESSIBILITY,
   DEFAULT_ROCKET_STATS,
   DEFAULT_VOICE_ROCKET_STATS,
   DEFAULT_ZOMBIE_STATS,
   STARTER_PROFILES,
 } from '../data/curriculum';
+import { triggerHaptic } from '../utils/haptics';
 import { createInitialSrsCard, scheduleSrsReview } from '../utils/srsEngine';
 
 const STORAGE_KEY = 'lifequest_english_world_v1';
@@ -76,6 +79,13 @@ interface GameContextValue {
   updateActiveAppearance: (appearance: CharacterAppearance) => void;
   equipAppearancePatch: (patch: Partial<CharacterAppearance>) => void;
   updateActiveAccessibility: (accessibility: AccessibilitySettings) => void;
+  patchActiveAccessibility: (patch: Partial<AccessibilitySettings>) => void;
+  radarCues: SoundRadarCue[];
+  emitSoundRadar: (
+    cue: Omit<SoundRadarCue, 'id' | 'createdAt'>,
+    options?: { forceVisual?: boolean }
+  ) => void;
+  clearSoundRadar: () => void;
   updateUiScale: (uiScale: UiScaleId) => void;
   updateGraphicsQuality: (quality: GraphicsQualityId) => void;
   updateAudioPreferences: (patch: Partial<AudioPreferences>) => void;
@@ -221,11 +231,14 @@ function normalizeProfile(raw: Partial<PlayerProfile>): PlayerProfile {
         ? raw.graphicsQuality
         : 'auto',
     accessibility: {
-      visualCaptions: raw.accessibility?.visualCaptions ?? true,
-      largeText: raw.accessibility?.largeText ?? false,
-      reducedMotion: raw.accessibility?.reducedMotion ?? false,
-      soundEnabled: raw.accessibility?.soundEnabled ?? true,
-      deafFriendlyMode: raw.accessibility?.deafFriendlyMode ?? false,
+      ...DEFAULT_ACCESSIBILITY,
+      ...(raw.accessibility || {}),
+      colorVisionMode:
+        raw.accessibility?.colorVisionMode === 'universal-cb' ||
+        raw.accessibility?.colorVisionMode === 'deuteranopia' ||
+        raw.accessibility?.colorVisionMode === 'tritanopia'
+          ? raw.accessibility.colorVisionMode
+          : 'standard',
     },
     appearance: {
       ...DEFAULT_APPEARANCE,
@@ -353,6 +366,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [screen, setScreen] = useState<ScreenId>('create-profile');
   const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [radarCues, setRadarCues] = useState<SoundRadarCue[]>([]);
+  const radarTimersRef = useRef<number[]>([]);
 
   // Firebase Auth & Cloud Firestore Sync State
   const [cloudUser, setCloudUser] = useState<User | null>(null);
@@ -590,25 +605,34 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (activeProfile?.accessibility.largeText) {
-      root.classList.add('a11y-large-text');
-    } else {
-      root.classList.remove('a11y-large-text');
-    }
-    if (activeProfile?.accessibility.reducedMotion) {
-      root.classList.add('a11y-reduced-motion');
-    } else {
-      root.classList.remove('a11y-reduced-motion');
+    const a11y = activeProfile?.accessibility;
+    root.classList.toggle('a11y-large-text', Boolean(a11y?.largeText));
+    root.classList.toggle('a11y-reduced-motion', Boolean(a11y?.reducedMotion));
+    root.classList.toggle('a11y-high-contrast', Boolean(a11y?.highContrast));
+    root.classList.toggle('a11y-deaf-friendly', Boolean(a11y?.deafFriendlyMode));
+    root.classList.remove('a11y-cb-universal', 'a11y-cb-deuteranopia', 'a11y-cb-tritanopia');
+    if (a11y?.colorVisionMode === 'universal-cb') {
+      root.classList.add('a11y-cb-universal');
+    } else if (a11y?.colorVisionMode === 'deuteranopia') {
+      root.classList.add('a11y-cb-deuteranopia');
+    } else if (a11y?.colorVisionMode === 'tritanopia') {
+      root.classList.add('a11y-cb-tritanopia');
     }
     root.classList.remove('ui-scale-compact', 'ui-scale-normal', 'ui-scale-large');
     root.classList.add(`ui-scale-${activeProfile?.uiScale || 'normal'}`);
     root.lang = state.uiLanguage;
   }, [
-    activeProfile?.accessibility.largeText,
-    activeProfile?.accessibility.reducedMotion,
+    activeProfile?.accessibility,
     activeProfile?.uiScale,
     state.uiLanguage,
   ]);
+
+  useEffect(() => {
+    return () => {
+      radarTimersRef.current.forEach((id) => window.clearTimeout(id));
+      radarTimersRef.current = [];
+    };
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -755,6 +779,62 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       ),
     }));
   };
+
+  const patchActiveAccessibility = useCallback((patch: Partial<AccessibilitySettings>) => {
+    setState((prev) => ({
+      ...prev,
+      profiles: prev.profiles.map((p) => {
+        if (p.id !== prev.activeProfileId) return p;
+        const next: AccessibilitySettings = {
+          ...p.accessibility,
+          ...patch,
+        };
+        if (patch.deafFriendlyMode === true) {
+          next.visualCaptions = true;
+          next.visualSoundRadar = true;
+        }
+        return { ...p, accessibility: next };
+      }),
+    }));
+  }, []);
+
+  const clearSoundRadar = useCallback(() => {
+    radarTimersRef.current.forEach((id) => window.clearTimeout(id));
+    radarTimersRef.current = [];
+    setRadarCues([]);
+  }, []);
+
+  const emitSoundRadar = useCallback(
+    (cue: Omit<SoundRadarCue, 'id' | 'createdAt'>, options?: { forceVisual?: boolean }) => {
+      const profile =
+        stateRef.current.profiles.find((p) => p.id === stateRef.current.activeProfileId) ||
+        stateRef.current.profiles[0];
+      const a11y = profile?.accessibility;
+      if (!a11y) return;
+
+      if (a11y.hapticFeedback) {
+        triggerHaptic(cue.category, true);
+      }
+
+      const showVisual = Boolean(
+        options?.forceVisual || a11y.visualSoundRadar || a11y.deafFriendlyMode
+      );
+      if (!showVisual) return;
+
+      const id = `radar-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const entry: SoundRadarCue = {
+        ...cue,
+        id,
+        createdAt: Date.now(),
+      };
+      setRadarCues((prev) => [...prev.slice(-1), entry]);
+      const t = window.setTimeout(() => {
+        setRadarCues((prev) => prev.filter((item) => item.id !== id));
+      }, 2400);
+      radarTimersRef.current.push(t);
+    },
+    []
+  );
 
   const updateUiScale = (uiScale: UiScaleId) => {
     setState((prev) => ({
@@ -1506,6 +1586,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         updateActiveAppearance,
         equipAppearancePatch,
         updateActiveAccessibility,
+        patchActiveAccessibility,
+        radarCues,
+        emitSoundRadar,
+        clearSoundRadar,
         updateUiScale,
         updateGraphicsQuality,
         updateAudioPreferences,

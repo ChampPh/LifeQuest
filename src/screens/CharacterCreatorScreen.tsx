@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CharacterStudioCanvas } from '../components/CharacterStudioCanvas';
+import { QuickAccessibilityControl } from '../components/QuickAccessibilityControl';
 import { ShopModal } from '../components/ShopModal';
 import { useGame } from '../context/GameContext';
 import {
@@ -897,6 +898,7 @@ export function CharacterCreatorScreen() {
         </div>
 
         <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
+          <QuickAccessibilityControl compact />
           <button
             type="button"
             onClick={handleRandomize}

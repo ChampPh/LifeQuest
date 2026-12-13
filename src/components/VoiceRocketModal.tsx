@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { QuickAccessibilityControl } from './QuickAccessibilityControl';
 import { useGame } from '../context/GameContext';
 import {
   getVoiceStageConfig,
@@ -114,8 +115,19 @@ function buildStagePlaylist(stage: VoiceRocketStageDef): StageWordItem[] {
 }
 
 export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
-  const { activeProfile, recordVoiceRocketRun, uiLanguage, updateAudioPreferences } = useGame();
+  const {
+    activeProfile,
+    recordVoiceRocketRun,
+    uiLanguage,
+    updateAudioPreferences,
+    emitSoundRadar,
+    patchActiveAccessibility,
+  } = useGame();
   const isTh = uiLanguage === 'th';
+  const a11y = activeProfile.accessibility;
+  const deafFriendly = a11y.deafFriendlyMode;
+  const readerPacing = a11y.readerPacing;
+  const highContrast = a11y.highContrast;
 
   const voiceStats = activeProfile.voiceRocketStats;
   const highestUnlocked = Math.max(1, voiceStats?.highestUnlockedStage || 1);
@@ -192,9 +204,15 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
     setSelectedStageNum(Math.max(1, activeProfile.voiceRocketStats?.highestUnlockedStage || 1));
     setPhase('setup');
     setSoundEnabled(activeProfile.accessibility.soundEnabled);
-    setFallbackTapMode(!speechSupported);
+    setFallbackTapMode(!speechSupported || activeProfile.accessibility.deafFriendlyMode);
     setMicPermissionError(null);
-  }, [isOpen, activeProfile.accessibility.soundEnabled, activeProfile.voiceRocketStats?.highestUnlockedStage, speechSupported]);
+  }, [
+    isOpen,
+    activeProfile.accessibility.soundEnabled,
+    activeProfile.accessibility.deafFriendlyMode,
+    activeProfile.voiceRocketStats?.highestUnlockedStage,
+    speechSupported,
+  ]);
 
   // Setup screen mic tester toggle
   const stopSetupMicTest = useCallback(() => {
@@ -344,6 +362,11 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
     [recordVoiceRocketRun, stopFlightAudioAndMic]
   );
 
+  const getPacedWordSec = useCallback(
+    (baseSec: number) => Math.round(baseSec * (readerPacing || deafFriendly ? 1.35 : 1)),
+    [readerPacing, deafFriendly]
+  );
+
   const advanceToNextWordOrFinish = useCallback(
     (clearedByBoss: boolean) => {
       const nextIdx = wordIndexRef.current + 1;
@@ -353,7 +376,7 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
       }
       wordIndexRef.current = nextIdx;
       setWordIndex(nextIdx);
-      const dur = stageConfigRef.current.timePerWordSec;
+      const dur = getPacedWordSec(stageConfigRef.current.timePerWordSec);
       setWordDuration(dur);
       setWordTimeLeft(dur);
       setHeardText('');
@@ -362,7 +385,7 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
       attemptsOnCurrentWordRef.current = 0;
       transitionLockRef.current = false;
     },
-    [finishStageRun]
+    [finishStageRun, getPacedWordSec]
   );
 
   const handleCorrectWordBlast = useCallback(
@@ -404,6 +427,16 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
         playLaserBlast(soundEnabled, nextCombo);
       }
 
+      emitSoundRadar({
+        category: item.isBoss ? 'boss' : 'voice',
+        direction: 'center',
+        labelTh: item.isBoss
+          ? `โค่นบอส "${item.word}" สำเร็จ!`
+          : `ยิงเลเซอร์โดนคำว่า ${item.word}`,
+        labelEn: item.isBoss ? `Boss "${item.word}" Defeated!` : `Hit: ${item.word}`,
+        subText: item.karaokeTh ? `"${item.karaokeTh}" · ${item.th}` : item.th,
+      });
+
       // Pause voice matching briefly while TTS speaks back the word (prevents mobile speaker self-echo)
       if (speakEchoEnabled && soundEnabled) {
         voiceLoopRef.current?.pauseTemporarily(1300);
@@ -420,6 +453,7 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
     [
       activeProfile.audioPreferences.accent,
       advanceToNextWordOrFinish,
+      emitSoundRadar,
       soundEnabled,
       speakEchoEnabled,
     ]
@@ -437,6 +471,14 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
       engineRef.current?.setBoostActive(false);
       engineRef.current?.triggerRocketHitShake();
       playMeteorHit(soundEnabled);
+
+      emitSoundRadar({
+        category: 'danger',
+        direction: 'center',
+        labelTh: `หมดเวลาคำว่า "${item.word}" · เกราะ -1`,
+        labelEn: `Time out on "${item.word}" · Shield -1`,
+        subText: item.th,
+      });
 
       const nextShields = Math.max(0, shieldsRef.current - 1);
       shieldsRef.current = nextShields;
@@ -457,7 +499,7 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
         }
       }, 720);
     },
-    [advanceToNextWordOrFinish, finishStageRun, soundEnabled]
+    [advanceToNextWordOrFinish, emitSoundRadar, finishStageRun, soundEnabled]
   );
 
   const handleManualSkip = useCallback(() => {
@@ -520,18 +562,19 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
       attemptsOnCurrentWordRef.current = 0;
       totalAttemptsRef.current = 0;
 
-      setWordDuration(cfg.timePerWordSec);
-      setWordTimeLeft(cfg.timePerWordSec);
+      const pacedSec = getPacedWordSec(cfg.timePerWordSec);
+      setWordDuration(pacedSec);
+      setWordTimeLeft(pacedSec);
       setHeardText('');
       setNearMissMsg(null);
       setBlastFlash(null);
       setSummaryData(null);
       setMicPermissionError(null);
       setMicActive(speechSupported);
-      setFallbackTapMode(!speechSupported);
+      setFallbackTapMode(!speechSupported || deafFriendly);
       setPhase('playing');
     },
-    [speechSupported, stopFlightAudioAndMic, stopSetupMicTest]
+    [deafFriendly, getPacedWordSec, speechSupported, stopFlightAudioAndMic, stopSetupMicTest]
   );
 
   // Manage continuous speech recognition & audio level meter during 'playing' phase
@@ -736,14 +779,17 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-bold text-slate-200 transition hover:bg-slate-700"
-              >
-                <span className="material-symbols-outlined text-lg">close</span>
-                <span>{isTh ? 'กลับเข้าเมือง' : 'Exit'}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <QuickAccessibilityControl compact darkSurface />
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-bold text-slate-200 transition hover:bg-slate-700 whitespace-nowrap cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-lg">close</span>
+                  <span>{isTh ? 'กลับเข้าเมือง' : 'Exit'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Career Stats & Controls Row */}
@@ -870,6 +916,23 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
                       : isTh
                       ? '🔇 ปิดเสียงพูดทวน'
                       : '🔇 Echo OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => patchActiveAccessibility({ readerPacing: !readerPacing })}
+                    className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                      readerPacing || deafFriendly
+                        ? 'border-cyan-400/70 bg-cyan-950/60 text-cyan-100'
+                        : 'border-slate-700 bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {readerPacing || deafFriendly
+                      ? isTh
+                        ? '✓ โหมดอ่านสบาย + ปุ่มแตะยิง (ผู้พิการทางหู)'
+                        : '✓ Reader Pacing + Tap Ready'
+                      : isTh
+                      ? '⏱️ เพิ่มเวลาคิด (Reader Pace)'
+                      : '⏱️ Reader Pacing'}
                   </button>
                 </div>
               </div>
@@ -1074,6 +1137,7 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
 
                 {/* Quick Controls */}
                 <div className="flex items-center gap-1.5">
+                  <QuickAccessibilityControl compact darkSurface />
                   <button
                     type="button"
                     onClick={() => setShowThaiHint((v) => !v)}
@@ -1108,11 +1172,15 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
               {/* Center Target Word Card (upper sky, keeping 3D rocket clear below) */}
               <div className="mx-auto mt-2 flex w-full max-w-lg flex-col items-center gap-2.5">
                 <div
-                  className={`pointer-events-auto w-full rounded-3xl border-2 px-5 py-4 text-center shadow-2xl transition-all ${
+                  className={`pointer-events-auto w-full rounded-3xl px-5 py-4 text-center shadow-2xl transition-all ${
+                    highContrast ? 'border-4' : 'border-2'
+                  } ${
                     blastFlash
                       ? 'border-emerald-400 bg-emerald-950/95 scale-[1.03]'
                       : currentTarget.isBoss
                       ? 'border-amber-400 bg-[#1B1035]/95 shadow-amber-500/20'
+                      : highContrast
+                      ? 'border-amber-300 bg-black'
                       : 'border-emerald-400/70 bg-slate-950/92 shadow-emerald-500/15'
                   }`}
                 >
@@ -1127,13 +1195,19 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
                     >
                       {currentTarget.isBoss
                         ? isTh
-                          ? '👑 บอสท้ายด่าน (BOSS WORD)'
-                          : '👑 BOSS TARGET'
+                          ? '♛ บอสท้ายด่าน (BOSS WORD)'
+                          : '♛ BOSS TARGET'
                         : `${currentTarget.cefrLevel} • ${
-                            isTh ? 'พูดออกเสียงคำนี้' : 'Speak this word'
+                            deafFriendly
+                              ? isTh
+                                ? 'พูดหรือแตะคำด้านล่าง'
+                                : 'Speak or Tap'
+                              : isTh
+                              ? 'พูดออกเสียงคำนี้'
+                              : 'Speak this word'
                           }`}
                     </span>
-                    <span className="text-slate-300 tabular-nums">
+                    <span className="text-slate-200 tabular-nums">
                       {wordTimeLeft.toFixed(1)}s
                     </span>
                   </div>
@@ -1143,12 +1217,20 @@ export function VoiceRocketModal({ isOpen, onClose }: VoiceRocketModalProps) {
                     {currentTarget.word}
                   </p>
 
-                  {/* Thai Karaoke & Meaning */}
-                  {showThaiHint && (
-                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-sm">
-                      <span className="rounded-lg bg-slate-900 px-2.5 py-0.5 font-bold text-amber-300">
-                        {currentTarget.karaokeTh}
-                      </span>
+                  {/* Thai Karaoke Syllable Beat & Meaning */}
+                  {(showThaiHint || deafFriendly) && (
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-sm">
+                      {currentTarget.karaokeTh
+                        .split('-')
+                        .filter(Boolean)
+                        .map((syllable, idx) => (
+                          <span
+                            key={`${syllable}-${idx}`}
+                            className="rounded-lg bg-slate-900 border border-amber-400/40 px-2.5 py-0.5 font-bold text-amber-300"
+                          >
+                            {syllable}
+                          </span>
+                        ))}
                       <span className="font-semibold text-emerald-200">{currentTarget.th}</span>
                     </div>
                   )}

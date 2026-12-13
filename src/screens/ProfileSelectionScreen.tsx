@@ -1,4 +1,6 @@
 import React, { useRef, useState } from 'react';
+import { AccessibilityModal } from '../components/AccessibilityModal';
+import { QuickAccessibilityControl } from '../components/QuickAccessibilityControl';
 import { SafeImage } from '../components/SafeImage';
 import { useGame } from '../context/GameContext';
 import { UI_COPY } from '../data/translations';
@@ -41,6 +43,7 @@ export function ProfileSelectionScreen() {
 
   const copy = UI_COPY[uiLanguage];
   const [deleteTarget, setDeleteTarget] = useState<PlayerProfile | null>(null);
+  const [a11yModalOpen, setA11yModalOpen] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -142,8 +145,12 @@ export function ProfileSelectionScreen() {
           </div>
         </div>
 
-        {/* Save Backup Controls */}
-        <div className="w-full md:w-auto grid grid-cols-2 md:flex items-center gap-2 md:gap-gutter-sm">
+        {/* Save Backup & Quick Accessibility Controls */}
+        <div className="w-full md:w-auto flex flex-wrap items-center gap-2 md:gap-gutter-sm">
+          <QuickAccessibilityControl
+            compact
+            onOpenFullSettings={() => setA11yModalOpen(true)}
+          />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -479,6 +486,11 @@ export function ProfileSelectionScreen() {
           </div>
         </div>
       )}
+      <AccessibilityModal
+        isOpen={a11yModalOpen}
+        mode="accessibility"
+        onClose={() => setA11yModalOpen(false)}
+      />
     </main>
   );
 }

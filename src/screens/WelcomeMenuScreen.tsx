@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AccessibilityModal } from '../components/AccessibilityModal';
+import { QuickAccessibilityControl } from '../components/QuickAccessibilityControl';
 import { SafeImage } from '../components/SafeImage';
 import { useGame } from '../context/GameContext';
 import { STITCH_IMAGES } from '../data/assets';
@@ -97,7 +98,13 @@ export function WelcomeMenuScreen() {
             </button>
           </div>
 
-          {/* Accessibility Shortcut */}
+          {/* Quick Accessibility Switcher */}
+          <QuickAccessibilityControl
+            compact
+            onOpenFullSettings={() => setModalMode('accessibility')}
+          />
+
+          {/* Accessibility Modal Shortcut */}
           <button
             type="button"
             onClick={() => setModalMode('accessibility')}
@@ -105,7 +112,7 @@ export function WelcomeMenuScreen() {
             className="inline-flex items-center justify-center gap-2 w-11 h-11 md:w-auto md:min-h-[48px] md:px-4 md:py-2 rounded-full glass-panel text-on-surface hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-blue/50 cursor-pointer"
           >
             <span className="material-symbols-outlined text-title-lg text-tertiary" aria-hidden="true">
-              accessibility_new
+              tune
             </span>
             <span className="hidden md:inline font-headline text-label-lg whitespace-nowrap">
               {copy.accessibility}

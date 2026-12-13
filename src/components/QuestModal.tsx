@@ -51,6 +51,7 @@ export function QuestModal({ quest, onSelectQuest, onClose }: QuestModalProps) {
   const {
     activeProfile,
     updateActiveAccessibility,
+    emitSoundRadar,
     completeQuest,
     uiLanguage,
     showToast,
@@ -177,8 +178,23 @@ export function QuestModal({ quest, onSelectQuest, onClose }: QuestModalProps) {
     if (isCorrect && currentQuestion) {
       setFeedbackState('correct');
       speakQuick(currentQuestion.wordOrPhrase);
+      emitSoundRadar({
+        category: 'hit',
+        direction: 'center',
+        labelTh: `✓ คำตอบถูกต้อง: ${currentQuestion.wordOrPhrase}`,
+        labelEn: `✓ Correct: ${currentQuestion.wordOrPhrase}`,
+        subText: currentQuestion.karaokeTh
+          ? `อ่านว่า "${currentQuestion.karaokeTh}"`
+          : undefined,
+      });
     } else {
       setFeedbackState('try-again');
+      emitSoundRadar({
+        category: 'danger',
+        direction: 'center',
+        labelTh: '✕ ยังไม่ตรง ลองเลือกใหม่อีกครั้ง',
+        labelEn: '✕ Try another option',
+      });
     }
   };
 
@@ -191,8 +207,21 @@ export function QuestModal({ quest, onSelectQuest, onClose }: QuestModalProps) {
     if (isExact) {
       setFeedbackState('correct');
       speakQuick(currentQuestion.wordOrPhrase);
+      emitSoundRadar({
+        category: 'hit',
+        direction: 'center',
+        labelTh: '✓ เรียงประโยคถูกต้อง!',
+        labelEn: '✓ Sentence order matched!',
+        subText: currentQuestion.wordOrPhrase,
+      });
     } else {
       setFeedbackState('try-again');
+      emitSoundRadar({
+        category: 'danger',
+        direction: 'center',
+        labelTh: '✕ ลำดับคำยังไม่ตรง ลองเรียงใหม่',
+        labelEn: '✕ Order mismatch—try rearranging',
+      });
     }
   };
 
@@ -206,10 +235,29 @@ export function QuestModal({ quest, onSelectQuest, onClose }: QuestModalProps) {
       if (nextMatched.length === currentQuestion.matchPairs.length) {
         setFeedbackState('correct');
         speakQuick(currentQuestion.wordOrPhrase);
+        emitSoundRadar({
+          category: 'reward',
+          direction: 'center',
+          labelTh: '✦ จับคู่คำศัพท์ครบทุกคู่แล้ว!',
+          labelEn: '✦ All vocabulary pairs matched!',
+        });
+      } else {
+        emitSoundRadar({
+          category: 'hit',
+          direction: 'center',
+          labelTh: '✓ จับคู่ถูกต้อง!',
+          labelEn: '✓ Pair matched!',
+        });
       }
     } else {
       setMatchWrongFlash(true);
       setSelectedEnId(null);
+      emitSoundRadar({
+        category: 'danger',
+        direction: 'center',
+        labelTh: '✕ คู่นี้ยังไม่ตรงกัน',
+        labelEn: '✕ Pair mismatch',
+      });
     }
   };
 
@@ -233,8 +281,20 @@ export function QuestModal({ quest, onSelectQuest, onClose }: QuestModalProps) {
         setSpokenResult({ transcript, scorePct: res.scorePct });
         if (res.scorePct >= 50) {
           setFeedbackState('correct');
+          emitSoundRadar({
+            category: 'voice',
+            direction: 'center',
+            labelTh: `✓ จับเสียงพูดผ่าน (${res.scorePct}%): "${transcript}"`,
+            labelEn: `✓ Speech matched (${res.scorePct}%): "${transcript}"`,
+          });
         } else {
           setFeedbackState('try-again');
+          emitSoundRadar({
+            category: 'danger',
+            direction: 'center',
+            labelTh: `✕ ได้ยิน "${transcript}" (${res.scorePct}%) ลองพูดอีกครั้ง`,
+            labelEn: `✕ Heard "${transcript}" (${res.scorePct}%) — try again`,
+          });
         }
       },
       (reason) => {
@@ -649,13 +709,19 @@ export function QuestModal({ quest, onSelectQuest, onClose }: QuestModalProps) {
                         </span>
                       </div>
                       {isSelected && feedbackState === 'correct' && (
-                        <span className="material-symbols-outlined text-secondary" aria-hidden="true">
-                          check_circle
+                        <span className="inline-flex items-center gap-1 font-accent text-label-sm font-bold text-secondary shrink-0">
+                          <span>✓</span>
+                          <span className="material-symbols-outlined" aria-hidden="true">
+                            check_circle
+                          </span>
                         </span>
                       )}
                       {isSelected && feedbackState === 'try-again' && (
-                        <span className="material-symbols-outlined text-error" aria-hidden="true">
-                          refresh
+                        <span className="inline-flex items-center gap-1 font-accent text-label-sm font-bold text-error shrink-0">
+                          <span>✕</span>
+                          <span className="material-symbols-outlined" aria-hidden="true">
+                            refresh
+                          </span>
                         </span>
                       )}
                     </button>

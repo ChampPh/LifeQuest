@@ -216,6 +216,7 @@ export function RoleplaySimulator({ scenario, npcName, onFinish }: RoleplaySimul
                       : 'bg-error text-on-error'
                   }`}
                 >
+                  {choice.isNatural ? '✓ ' : '✕ '}
                   {choice.toneLabel}
                 </span>
               )}
@@ -227,15 +228,16 @@ export function RoleplaySimulator({ scenario, npcName, onFinish }: RoleplaySimul
       {/* Instant Politeness & Grammar Coaching Feedback */}
       {selectedChoice && (
         <div
-          className={`rounded-2xl p-3 border flex flex-col gap-2 ${
+          className={`rounded-2xl p-3 border-2 flex flex-col gap-2 ${
             selectedChoice.isNatural
-              ? 'bg-mint-container/75 border-secondary/40'
-              : 'bg-reward-container border-warning/40'
+              ? 'bg-mint-container/75 border-secondary/50'
+              : 'bg-reward-container border-warning/60'
           }`}
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <span className="font-headline text-label-sm text-on-surface block">
+                {selectedChoice.isNatural ? '✓ ' : '▲ '}
                 {isTh ? selectedChoice.feedbackTh : selectedChoice.feedbackEn}
               </span>
               <span className="font-body text-label-sm text-on-surface-variant block mt-0.5">

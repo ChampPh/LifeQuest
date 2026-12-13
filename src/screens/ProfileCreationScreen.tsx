@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { AccessibilityModal } from '../components/AccessibilityModal';
 import { CharacterStudioCanvas } from '../components/CharacterStudioCanvas';
+import { QuickAccessibilityControl } from '../components/QuickAccessibilityControl';
 import { useGame } from '../context/GameContext';
 import {
   DEFAULT_APPEARANCE,
@@ -9,10 +11,12 @@ import {
   PRONOUN_OPTIONS,
   SKIN_TONE_SWATCHES,
 } from '../data/assets';
+import { DEFAULT_ACCESSIBILITY } from '../data/curriculum';
 import { UI_COPY } from '../data/translations';
 import type {
   AccessibilitySettings,
   CharacterAppearance,
+  ColorVisionMode,
   GenderIdentityId,
   LearningGoal,
   PronounId,
@@ -114,14 +118,43 @@ export function ProfileCreationScreen() {
     existing?.preferredLanguage ?? uiLanguage
   );
   const [accessibility, setAccessibility] = useState<AccessibilitySettings>(
-    existing?.accessibility ?? {
-      visualCaptions: true,
-      largeText: false,
-      reducedMotion: false,
-      soundEnabled: true,
-      deafFriendlyMode: false,
-    }
+    existing?.accessibility ?? { ...DEFAULT_ACCESSIBILITY }
   );
+  const [a11yModalOpen, setA11yModalOpen] = useState(false);
+
+  const applyDraftPreset = (preset: 'standard' | 'deaf' | 'vision' | 'both') => {
+    if (preset === 'deaf') {
+      setAccessibility((a) => ({
+        ...a,
+        deafFriendlyMode: true,
+        visualCaptions: true,
+        visualSoundRadar: true,
+        hapticFeedback: true,
+        readerPacing: true,
+      }));
+    } else if (preset === 'vision') {
+      setAccessibility((a) => ({
+        ...a,
+        highContrast: true,
+        largeText: true,
+        colorVisionMode: a.colorVisionMode === 'standard' ? 'universal-cb' : a.colorVisionMode,
+      }));
+    } else if (preset === 'both') {
+      setAccessibility((a) => ({
+        ...a,
+        deafFriendlyMode: true,
+        visualCaptions: true,
+        visualSoundRadar: true,
+        hapticFeedback: true,
+        readerPacing: true,
+        highContrast: true,
+        largeText: true,
+        colorVisionMode: 'universal-cb',
+      }));
+    } else {
+      setAccessibility({ ...DEFAULT_ACCESSIBILITY });
+    }
+  };
 
   const copy = UI_COPY[preferredLanguage];
   const isTh = preferredLanguage === 'th';
@@ -213,6 +246,10 @@ export function ProfileCreationScreen() {
         </div>
 
         <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
+          <QuickAccessibilityControl
+            compact
+            onOpenFullSettings={() => setA11yModalOpen(true)}
+          />
           {/* Language Switch */}
           <div
             className="inline-flex items-center p-0.5 rounded-full glass-panel"
@@ -645,62 +682,179 @@ export function ProfileCreationScreen() {
               })}
             </div>
 
-            {/* Compact Accessibility toggles including Deaf-Friendly Mode */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
-                <span className="font-label text-label-sm text-on-surface">
-                  {isTh ? 'โหมดผู้พิการทางหู' : 'Deaf-Friendly'}
+            {/* Comprehensive Accessibility Presets & Custom Toggles */}
+            <div className="flex flex-col gap-2 pt-2 border-t border-outline-variant/60">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-title text-label-lg text-on-surface">
+                  {isTh
+                    ? 'โหมดการเข้าถึงสำหรับบัญชีนี้ (ปรับได้ทุกหน้าจอภายหลัง)'
+                    : 'Accessibility Mode for This Profile'}
                 </span>
-                <input
-                  type="checkbox"
-                  checked={accessibility.deafFriendlyMode}
-                  onChange={() =>
-                    setAccessibility((a) => ({
-                      ...a,
-                      deafFriendlyMode: !a.deafFriendlyMode,
-                      visualCaptions: true,
-                    }))
-                  }
-                  className="w-5 h-5 rounded accent-primary"
-                />
-              </label>
-              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
-                <span className="font-label text-label-sm text-on-surface">
-                  {isTh ? 'คำบรรยายภาพ' : 'Captions'}
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => applyDraftPreset('deaf')}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-headline border cursor-pointer ${
+                      accessibility.deafFriendlyMode && !accessibility.highContrast
+                        ? 'bg-tertiary text-on-tertiary border-tertiary'
+                        : 'bg-purple-container/70 text-on-tertiary-container border-tertiary/40'
+                    }`}
+                  >
+                    {isTh ? 'ชุดผู้พิการทางหู' : 'Deaf-Friendly'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyDraftPreset('vision')}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-headline border cursor-pointer ${
+                      accessibility.highContrast && !accessibility.deafFriendlyMode
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-sky-container/70 text-on-primary-container border-primary/40'
+                    }`}
+                  >
+                    {isTh ? 'ชุดสายตา/ตาบอดสี' : 'Vision & Color-Safe'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyDraftPreset('both')}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-headline border cursor-pointer ${
+                      accessibility.deafFriendlyMode && accessibility.highContrast
+                        ? 'bg-secondary text-on-secondary border-secondary'
+                        : 'bg-surface-container text-on-surface border-outline-variant'
+                    }`}
+                  >
+                    {isTh ? 'เปิดครบทั้ง 2 ชุด' : 'Enable Both'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyDraftPreset('standard')}
+                    className="px-2 py-1 rounded-full text-[11px] font-label bg-surface-container text-on-surface-variant border border-outline-variant cursor-pointer"
+                  >
+                    {isTh ? 'รีเซต' : 'Reset'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-purple-container/60 border border-tertiary/30 cursor-pointer">
+                  <span className="font-label text-label-sm text-on-surface">
+                    {isTh ? 'ผู้พิการทางหู' : 'Deaf-Friendly'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={accessibility.deafFriendlyMode}
+                    onChange={() =>
+                      setAccessibility((a) => {
+                        const next = !a.deafFriendlyMode;
+                        return {
+                          ...a,
+                          deafFriendlyMode: next,
+                          visualCaptions: next ? true : a.visualCaptions,
+                          visualSoundRadar: next ? true : a.visualSoundRadar,
+                        };
+                      })
+                    }
+                    className="w-5 h-5 rounded accent-tertiary"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
+                  <span className="font-label text-label-sm text-on-surface">
+                    {isTh ? 'เรดาร์ภาพ' : 'Sound Radar'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={accessibility.visualSoundRadar}
+                    onChange={() =>
+                      setAccessibility((a) => ({ ...a, visualSoundRadar: !a.visualSoundRadar }))
+                    }
+                    className="w-5 h-5 rounded accent-primary"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
+                  <span className="font-label text-label-sm text-on-surface">
+                    {isTh ? 'สั่นเตือนมือถือ' : 'Haptic Vibe'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={accessibility.hapticFeedback}
+                    onChange={() =>
+                      setAccessibility((a) => ({ ...a, hapticFeedback: !a.hapticFeedback }))
+                    }
+                    className="w-5 h-5 rounded accent-primary"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-sky-container/65 border border-primary/30 cursor-pointer">
+                  <span className="font-label text-label-sm text-on-surface">
+                    {isTh ? 'คอนทราสต์สูง' : 'High Contrast'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={accessibility.highContrast}
+                    onChange={() =>
+                      setAccessibility((a) => ({ ...a, highContrast: !a.highContrast }))
+                    }
+                    className="w-5 h-5 rounded accent-primary"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
+                  <span className="font-label text-label-sm text-on-surface">
+                    {isTh ? 'อ่านสบาย (0.75x)' : 'Reader Pace'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={accessibility.readerPacing}
+                    onChange={() =>
+                      setAccessibility((a) => ({ ...a, readerPacing: !a.readerPacing }))
+                    }
+                    className="w-5 h-5 rounded accent-primary"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
+                  <span className="font-label text-label-sm text-on-surface">
+                    {isTh ? 'อักษรใหญ่' : 'Large Text'}
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={accessibility.largeText}
+                    onChange={() => setAccessibility((a) => ({ ...a, largeText: !a.largeText }))}
+                    className="w-5 h-5 rounded accent-primary"
+                  />
+                </label>
+              </div>
+
+              {/* Color-Vision Safe Palette choice */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 px-3 py-2">
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  {isTh ? 'โหมดตาบอดสี:' : 'Color Vision:'}
                 </span>
-                <input
-                  type="checkbox"
-                  checked={accessibility.visualCaptions}
-                  onChange={() =>
-                    setAccessibility((a) => ({ ...a, visualCaptions: !a.visualCaptions }))
-                  }
-                  className="w-5 h-5 rounded accent-primary"
-                />
-              </label>
-              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
-                <span className="font-label text-label-sm text-on-surface">
-                  {isTh ? 'อักษรใหญ่' : 'Large Text'}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={accessibility.largeText}
-                  onChange={() => setAccessibility((a) => ({ ...a, largeText: !a.largeText }))}
-                  className="w-5 h-5 rounded accent-primary"
-                />
-              </label>
-              <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-surface-container-low/75 border border-outline-variant/70 cursor-pointer">
-                <span className="font-label text-label-sm text-on-surface">
-                  {isTh ? 'ลดแอนิเมชัน' : 'Calm Motion'}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={accessibility.reducedMotion}
-                  onChange={() =>
-                    setAccessibility((a) => ({ ...a, reducedMotion: !a.reducedMotion }))
-                  }
-                  className="w-5 h-5 rounded accent-primary"
-                />
-              </label>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { id: 'standard', th: 'ปกติ', en: 'Standard' },
+                      { id: 'universal-cb', th: 'สากล', en: 'Universal' },
+                      { id: 'deuteranopia', th: 'แดง-เขียว', en: 'Red-Green' },
+                      { id: 'tritanopia', th: 'น้ำเงิน-เหลือง', en: 'Blue-Yellow' },
+                    ] as { id: ColorVisionMode; th: string; en: string }[]
+                  ).map((cv) => (
+                    <button
+                      key={cv.id}
+                      type="button"
+                      onClick={() => setAccessibility((a) => ({ ...a, colorVisionMode: cv.id }))}
+                      className={`px-2 py-0.5 rounded-lg text-[11px] font-headline border cursor-pointer ${
+                        accessibility.colorVisionMode === cv.id
+                          ? 'bg-primary text-on-primary border-primary'
+                          : 'bg-surface-container text-on-surface border-outline-variant'
+                      }`}
+                    >
+                      {isTh ? cv.th : cv.en}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
 
@@ -733,6 +887,11 @@ export function ProfileCreationScreen() {
           </div>
         </form>
       </div>
+      <AccessibilityModal
+        isOpen={a11yModalOpen}
+        mode="accessibility"
+        onClose={() => setA11yModalOpen(false)}
+      />
     </main>
   );
 }

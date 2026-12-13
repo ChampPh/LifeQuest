@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { QuickAccessibilityControl } from './QuickAccessibilityControl';
 import { useGame } from '../context/GameContext';
 import { ROCKET_CATEGORIES, ROCKET_VOCAB_BANK } from '../data/rocketVocab';
 import {
@@ -8,11 +9,18 @@ import {
   type ZombieVariant,
 } from '../three/zombieArenaScene';
 import type {
+  RadarDirection,
   RocketCategoryId,
   RocketDifficultyId,
   RocketWordEntry,
   ZombieInputMode,
 } from '../types/game';
+
+function getZombieRadarDir(worldX: number): RadarDirection {
+  if (worldX < -1.1) return 'left';
+  if (worldX > 1.1) return 'right';
+  return 'center';
+}
 import {
   playBarricadeDamage,
   playFreezeBurst,
@@ -97,8 +105,13 @@ function getTurretTier(combo: number): 0 | 1 | 2 | 3 {
 }
 
 export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps) {
-  const { activeProfile, recordZombieRun, uiLanguage } = useGame();
+  const { activeProfile, recordZombieRun, uiLanguage, emitSoundRadar, patchActiveAccessibility } =
+    useGame();
   const isTh = uiLanguage === 'th';
+  const a11y = activeProfile.accessibility;
+  const deafFriendly = a11y.deafFriendlyMode;
+  const readerPacing = a11y.readerPacing;
+  const highContrast = a11y.highContrast;
 
   const speechSupported = useMemo(() => isVoiceRecognitionSupported(), []);
   const meterSupported = useMemo(() => isMicMeterSupported(), []);
@@ -198,8 +211,13 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
     setPhase('setup');
     setSoundEnabled(activeProfile.accessibility.soundEnabled);
     setMicError(null);
-    setVoiceTapFallback(!speechSupported);
-  }, [isOpen, activeProfile.accessibility.soundEnabled, speechSupported]);
+    setVoiceTapFallback(!speechSupported || activeProfile.accessibility.deafFriendlyMode);
+  }, [
+    isOpen,
+    activeProfile.accessibility.soundEnabled,
+    activeProfile.accessibility.deafFriendlyMode,
+    speechSupported,
+  ]);
 
   // Mount Three.js Zombie Arena Scene
   useEffect(() => {
@@ -338,6 +356,7 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
       const waveSpeedBonus = 1 + (waveRef.current - 1) * 0.12;
       const diffMult = difficulty === 'easy' ? 0.85 : difficulty === 'medium' ? 1.05 : 1.25;
       const voiceSlowFactor = inputModeRef.current === 'voice' ? 0.65 : 1.0;
+      const paceSlowFactor = readerPacing ? 0.72 : 1.0;
 
       if (forceBoss) {
         const entry = pickFreshWord(false);
@@ -350,12 +369,19 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
           variant: 'boss',
           worldX: 0,
           worldZ: SPAWN_Z - 1.2,
-          speed: 0.95 * waveSpeedBonus * diffMult * voiceSlowFactor,
+          speed: 0.95 * waveSpeedBonus * diffMult * voiceSlowFactor * paceSlowFactor,
           walkPhase: Math.random() * Math.PI * 2,
           hp: 2,
           maxHp: 2,
         });
         showBanner(isTh ? `บอสเวฟ ${waveRef.current} บุกมาแล้ว!` : `Wave ${waveRef.current} Boss Approaching!`);
+        emitSoundRadar({
+          category: 'boss',
+          direction: 'center',
+          labelTh: `บอสเวฟ ${waveRef.current}: ${entry.word}`,
+          labelEn: `Wave ${waveRef.current} Boss: ${entry.word}`,
+          subText: `${entry.karaokeTh} · ${entry.th}`,
+        });
         return;
       }
 
@@ -373,7 +399,7 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
           variant: pu.variant,
           worldX,
           worldZ: SPAWN_Z,
-          speed: 1.35 * waveSpeedBonus * diffMult * voiceSlowFactor,
+          speed: 1.35 * waveSpeedBonus * diffMult * voiceSlowFactor * paceSlowFactor,
           walkPhase: Math.random() * Math.PI * 2,
           hp: 1,
           maxHp: 1,
@@ -391,13 +417,13 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
         variant: isRunner ? 'runner' : 'normal',
         worldX,
         worldZ: SPAWN_Z,
-        speed: (isRunner ? 1.82 : 1.28) * waveSpeedBonus * diffMult * voiceSlowFactor,
+        speed: (isRunner ? 1.82 : 1.28) * waveSpeedBonus * diffMult * voiceSlowFactor * paceSlowFactor,
         walkPhase: Math.random() * Math.PI * 2,
         hp: 1,
         maxHp: 1,
       });
     },
-    [difficulty, isTh, pickFreshWord, showBanner]
+    [difficulty, emitSoundRadar, isTh, pickFreshWord, readerPacing, showBanner]
   );
 
   const damageOrDefeatZombie = useCallback(
@@ -427,6 +453,7 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
       engineRef.current?.setTurretTier(getTurretTier(nextCombo));
 
       // Boss with 2 HP loses 1 HP and switches to a new word before dying
+      const radarDir = getZombieRadarDir(target.worldX);
       if (target.hp > 1) {
         target.hp -= 1;
         const nextEntry = pickFreshWord(false);
@@ -439,6 +466,13 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
         scoreRef.current += 120;
         engineRef.current?.triggerZombieShot(target.worldX, target.worldZ, boltColor, false);
         playZombieZap(soundEnabled, nextCombo);
+        emitSoundRadar({
+          category: 'boss',
+          direction: radarDir,
+          labelTh: `โจมตีบอสโดนแล้ว! คำถัดไป: ${nextEntry.word}`,
+          labelEn: `Boss Hit! Next word: ${nextEntry.word}`,
+          subText: nextEntry.karaokeTh ? `"${nextEntry.karaokeTh}" · ${nextEntry.th}` : nextEntry.th,
+        });
         setLastKill({
           word: defeatedFirstWord,
           th: isTh ? 'โจมตีบอสโดนแล้ว! พูด/พิมพ์อีกคำเพื่อโค่นบอส' : 'Boss Hit! One more word!',
@@ -489,6 +523,22 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
         playZombieHitChime(soundEnabled, false);
       }
 
+      emitSoundRadar({
+        category: isPower ? 'powerup' : target.variant === 'boss' ? 'boss' : 'hit',
+        direction: radarDir,
+        labelTh: isPower
+          ? target.th
+          : target.variant === 'boss'
+          ? `โค่นบอส "${target.word}" สำเร็จ!`
+          : `กำจัด "${target.word}"`,
+        labelEn: isPower
+          ? target.th
+          : target.variant === 'boss'
+          ? `Boss "${target.word}" Defeated!`
+          : `Defeated "${target.word}"`,
+        subText: target.karaokeTh ? `"${target.karaokeTh}" · ${target.th}` : target.th,
+      });
+
       const basePts = target.variant === 'boss' ? 350 : isPower ? 160 : 90 + target.word.length * 8;
       const mult = 1 + Math.min(2.0, nextCombo * 0.12);
       scoreRef.current += Math.round(basePts * mult);
@@ -521,6 +571,7 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
     },
     [
       activeProfile.audioPreferences.accent,
+      emitSoundRadar,
       isTh,
       pickFreshWord,
       showBanner,
@@ -789,6 +840,16 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
           setHitFlash(true);
           window.setTimeout(() => setHitFlash(false), 320);
 
+          emitSoundRadar({
+            category: 'danger',
+            direction: getZombieRadarDir(z.worldX),
+            labelTh:
+              z.variant === 'boss' ? 'บอสบุกชนกำแพงป้อม! -2 HP' : 'ซอมบี้ชนกำแพงป้อม! -1 HP',
+            labelEn:
+              z.variant === 'boss' ? 'Boss breached barricade! -2 HP' : 'Zombie hit barricade! -1 HP',
+            subText: `${z.word} · ${z.th}`,
+          });
+
           const isPower = z.variant === 'freeze' || z.variant === 'bomb' || z.variant === 'heal';
           if (!isPower) {
             const vocabEntry = filteredPool.find(
@@ -888,6 +949,7 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
     filteredPool,
     isTh,
     soundEnabled,
+    emitSoundRadar,
     spawnNextZombie,
     finishDefenseRun,
     showBanner,
@@ -930,11 +992,11 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
     setVoiceFeedback(null);
     setMicError(null);
     setMicActive(speechSupported);
-    setVoiceTapFallback(!speechSupported);
+    setVoiceTapFallback(!speechSupported || deafFriendly);
     setSummaryData(null);
     setPhase('playing');
     showBanner(isTh ? 'เวฟที่ 1: ป้องกันป้อม Lingua!' : 'Wave 1: Defend the Outpost!');
-  }, [isTh, showBanner, speechSupported, stopAudioAndMic]);
+  }, [deafFriendly, isTh, showBanner, speechSupported, stopAudioAndMic]);
 
   // Smart Touch Keys for Typing Mode on Mobile
   const smartTouchKeys = useMemo(() => {
@@ -1029,14 +1091,17 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-bold text-slate-200 transition hover:bg-slate-700 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-lg">close</span>
-                <span>{isTh ? 'กลับเข้าเมือง' : 'Exit'}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <QuickAccessibilityControl compact darkSurface />
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-bold text-slate-200 transition hover:bg-slate-700 cursor-pointer whitespace-nowrap"
+                >
+                  <span className="material-symbols-outlined text-lg">close</span>
+                  <span>{isTh ? 'กลับเข้าเมือง' : 'Exit'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Career Stats Strip */}
@@ -1204,6 +1269,18 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
                   >
                     {isTh ? 'อ่านออกเสียงเมื่อโดน' : 'Speak on Hit'}: {speakOnKill ? 'ON' : 'OFF'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => patchActiveAccessibility({ readerPacing: !readerPacing })}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                      readerPacing
+                        ? 'border-lime-400/70 bg-lime-950/60 text-lime-200'
+                        : 'border-slate-700 bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {readerPacing ? '✓ ' : ''}
+                    {isTh ? 'ซอมบี้เดินช้า 0.72x (Reader Pace)' : 'Reader Pace 0.72x'}
+                  </button>
                 </div>
               </div>
             </div>
@@ -1294,9 +1371,9 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
                   setTypedIdx(0);
                   setInputMode(next);
                   setMicActive(next === 'voice' && speechSupported);
-                  setVoiceTapFallback(next === 'voice' && !speechSupported);
+                  setVoiceTapFallback(next === 'voice' && (!speechSupported || deafFriendly));
                 }}
-                className={`min-h-9 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                className={`min-h-9 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                   inputMode === 'voice'
                     ? 'border-emerald-400 bg-emerald-950/80 text-emerald-200'
                     : 'border-lime-400 bg-lime-950/80 text-lime-200'
@@ -1309,6 +1386,8 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
                   {inputMode === 'voice' ? (isTh ? 'โหมดพูด' : 'Voice') : isTh ? 'โหมดพิมพ์' : 'Type'}
                 </span>
               </button>
+
+              <QuickAccessibilityControl compact darkSurface />
 
               <button
                 type="button"
@@ -1340,6 +1419,18 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
                 const restPart = isLocked && inputMode === 'type' ? z.word.slice(typedIdx) : z.word;
                 const isPower =
                   z.variant === 'freeze' || z.variant === 'bomb' || z.variant === 'heal';
+                const variantBadge =
+                  z.variant === 'boss'
+                    ? `♛ BOSS (${z.hp}/${z.maxHp} HP)`
+                    : z.variant === 'freeze'
+                    ? '❄ ICE'
+                    : z.variant === 'bomb'
+                    ? '⚡ ZAP'
+                    : z.variant === 'heal'
+                    ? '✚ HEAL'
+                    : isDanger
+                    ? `▲ ${isTh ? 'ใกล้ป้อม!' : 'DANGER'}`
+                    : null;
 
                 return (
                   <button
@@ -1355,21 +1446,33 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
                       left: `${Math.max(70, Math.min(window.innerWidth - 70, z.screenX))}px`,
                       top: `${Math.max(40, z.screenY)}px`,
                     }}
-                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-full px-2.5 py-1.5 rounded-xl border shadow-lg text-center transition-transform cursor-pointer ${
+                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-full px-2.5 py-1.5 rounded-xl shadow-lg text-center transition-transform cursor-pointer ${
+                      highContrast ? 'border-2' : 'border'
+                    } ${
                       z.variant === 'boss'
-                        ? 'bg-purple-950/95 border-purple-400 ring-2 ring-purple-400/50'
+                        ? 'bg-purple-950/95 border-purple-300 ring-2 ring-purple-400/60'
                         : isPower
                         ? 'bg-amber-950/95 border-amber-400'
                         : isLocked
-                        ? 'bg-slate-950/95 border-cyan-400 scale-105 ring-2 ring-cyan-400/40'
+                        ? 'bg-slate-950 border-cyan-300 scale-105 ring-2 ring-cyan-400/50'
                         : isDanger
                         ? 'bg-red-950/95 border-red-400'
+                        : highContrast
+                        ? 'bg-slate-950 border-slate-300'
                         : 'bg-slate-950/90 border-slate-600/80'
                     }`}
                   >
-                    {z.variant === 'boss' && (
-                      <span className="block text-[10px] font-black text-purple-300 uppercase tracking-wider">
-                        BOSS ({z.hp}/{z.maxHp} HP)
+                    {variantBadge && (
+                      <span
+                        className={`block text-[10px] font-black uppercase tracking-wider ${
+                          z.variant === 'boss'
+                            ? 'text-purple-200'
+                            : isPower
+                            ? 'text-amber-300'
+                            : 'text-red-300'
+                        }`}
+                      >
+                        {variantBadge}
                       </span>
                     )}
                     <div className="font-mono text-sm sm:text-base font-extrabold tracking-wide whitespace-nowrap">
@@ -1378,8 +1481,8 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
                         {restPart}
                       </span>
                     </div>
-                    {showThaiHint && (
-                      <span className="block text-[10px] sm:text-[11px] text-slate-300 whitespace-nowrap">
+                    {(showThaiHint || deafFriendly) && (
+                      <span className="block text-[10px] sm:text-[11px] text-slate-200 whitespace-nowrap">
                         {z.th} {z.karaokeTh ? `· ${z.karaokeTh}` : ''}
                       </span>
                     )}
@@ -1387,10 +1490,16 @@ export function ZombieDefenseModal({ isOpen, onClose }: ZombieDefenseModalProps)
                 );
               })}
 
-              {/* Last Killed Confirmation Flash */}
+              {/* Last Killed Confirmation Flash with syllable beat */}
               {lastKill && (
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-xl bg-emerald-950/95 border border-emerald-400/60 text-xs text-emerald-100 shadow-lg whitespace-nowrap">
-                  <strong className="text-emerald-300 mr-1.5">{lastKill.word}</strong>
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-xl bg-emerald-950/95 border-2 border-emerald-400/70 text-xs text-emerald-100 shadow-lg flex items-center gap-2 whitespace-nowrap">
+                  <span className="font-bold text-amber-300" aria-hidden="true">✓</span>
+                  <strong className="text-emerald-300">{lastKill.word}</strong>
+                  {lastKill.karaokeTh && (
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-900/90 text-emerald-200 font-semibold">
+                      {lastKill.karaokeTh}
+                    </span>
+                  )}
                   <span>— {lastKill.th}</span>
                 </div>
               )}

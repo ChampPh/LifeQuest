@@ -1,3 +1,4 @@
+import { SoundRadarOverlay } from './components/SoundRadarOverlay';
 import { GameProvider, useGame } from './context/GameContext';
 import { CharacterCreatorScreen } from './screens/CharacterCreatorScreen';
 import { LinguaTownHudScreen } from './screens/LinguaTownHudScreen';
@@ -17,6 +18,8 @@ function AppContent() {
       {screen === 'create-profile' && <ProfileCreationScreen />}
       {screen === 'character-creator' && <CharacterCreatorScreen />}
       {screen === 'game-hud' && <LinguaTownHudScreen />}
+
+      <SoundRadarOverlay />
 
       {toastMessage && (
         <div

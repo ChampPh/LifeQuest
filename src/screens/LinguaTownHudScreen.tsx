@@ -8,6 +8,7 @@ import {
   type WorldControlsApi,
 } from '../components/LinguaTownCanvas';
 import { PropInspectCard } from '../components/PropInspectCard';
+import { QuickAccessibilityControl } from '../components/QuickAccessibilityControl';
 import { QuestModal } from '../components/QuestModal';
 import { RocketWordBlasterModal } from '../components/RocketWordBlasterModal';
 import { SafeImage } from '../components/SafeImage';
@@ -400,6 +401,11 @@ export function LinguaTownHudScreen() {
               </span>
             </button>
 
+            <QuickAccessibilityControl
+              compact
+              onOpenFullSettings={() => setSettingsMode('accessibility')}
+            />
+
             <button
               type="button"
               onClick={() => setPauseOpen(true)}
@@ -628,7 +634,11 @@ export function LinguaTownHudScreen() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col items-end gap-1.5">
+            <QuickAccessibilityControl
+              compact
+              onOpenFullSettings={() => setSettingsMode('accessibility')}
+            />
             <button
               type="button"
               onClick={() => navigate('profiles')}
@@ -649,20 +659,6 @@ export function LinguaTownHudScreen() {
                 menu
               </span>
             </button>
-            {activeProfile.accessibility.deafFriendlyMode && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSettingsMode('accessibility');
-                }}
-                title={isTh ? 'โหมดผู้พิการทางการได้ยินเปิดอยู่' : 'Deaf-Friendly Mode Active'}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-secondary text-on-secondary shadow-md hover:brightness-105 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  hearing_disabled
-                </span>
-              </button>
-            )}
           </div>
         </div>
       </header>
@@ -1395,29 +1391,63 @@ export function LinguaTownHudScreen() {
 
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const nextDeaf = !activeProfile.accessibility.deafFriendlyMode;
                   updateActiveAccessibility({
                     ...activeProfile.accessibility,
-                    deafFriendlyMode: !activeProfile.accessibility.deafFriendlyMode,
-                  })
-                }
+                    deafFriendlyMode: nextDeaf,
+                    visualCaptions: nextDeaf ? true : activeProfile.accessibility.visualCaptions,
+                    visualSoundRadar: nextDeaf ? true : activeProfile.accessibility.visualSoundRadar,
+                  });
+                }}
                 className={`w-full min-h-9 px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 text-left cursor-pointer ${
                   activeProfile.accessibility.deafFriendlyMode
                     ? 'bg-secondary-container text-on-secondary-container border border-secondary/40'
-                    : 'bg-white/75 text-on-surface'
+                    : 'bg-surface-container-low text-on-surface'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5 font-label text-[12px]">
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     hearing_disabled
                   </span>
-                  {isTh ? 'โหมดผู้พิการทางการได้ยิน (Deaf-Friendly)' : 'Deaf-Friendly Visual Mode'}
+                  {isTh ? 'โหมดผู้พิการทางการได้ยิน + เรดาร์ภาพ' : 'Deaf-Friendly + Visual Radar'}
                 </span>
                 <span className="font-accent text-[11px]">
                   {activeProfile.accessibility.deafFriendlyMode
                     ? isTh
-                      ? 'เปิด'
-                      : 'ON'
+                      ? '✓ เปิด'
+                      : '✓ ON'
+                    : isTh
+                    ? 'ปิด'
+                    : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateActiveAccessibility({
+                    ...activeProfile.accessibility,
+                    highContrast: !activeProfile.accessibility.highContrast,
+                  })
+                }
+                className={`w-full min-h-9 px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 text-left cursor-pointer ${
+                  activeProfile.accessibility.highContrast
+                    ? 'bg-dark-navy text-white border border-reward-yellow'
+                    : 'bg-surface-container-low text-on-surface'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 font-label text-[12px]">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    contrast
+                  </span>
+                  {isTh ? 'โหมดคอนทราสต์สูง (สายตาเลือนราง)' : 'High Contrast (Low-Vision)'}
+                </span>
+                <span className="font-accent text-[11px]">
+                  {activeProfile.accessibility.highContrast
+                    ? isTh
+                      ? '✓ เปิด'
+                      : '✓ ON'
                     : isTh
                     ? 'ปิด'
                     : 'OFF'}

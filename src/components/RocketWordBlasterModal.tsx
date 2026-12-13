@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { QuickAccessibilityControl } from './QuickAccessibilityControl';
 import { useGame } from '../context/GameContext';
 import {
   ROCKET_CATEGORIES,
@@ -13,6 +14,7 @@ import {
   type RocketSpaceEngineApi,
 } from '../three/rocketSpaceScene';
 import type {
+  RadarDirection,
   RocketCategoryId,
   RocketDifficultyId,
   RocketWordEntry,
@@ -25,6 +27,12 @@ import {
   playWrongKeyBuzz,
   speakBlastedWord,
 } from '../utils/arcadeAudio';
+
+function getRocketRadarDirection(worldX: number): RadarDirection {
+  if (worldX < -1.1) return 'left';
+  if (worldX > 1.1) return 'right';
+  return 'center';
+}
 
 interface RocketWordBlasterModalProps {
   isOpen: boolean;
@@ -97,8 +105,19 @@ function getMorphLabel(tier: RocketMorphTier, isTh: boolean): { label: string; c
 }
 
 export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterModalProps) {
-  const { activeProfile, recordRocketRun, uiLanguage, showToast } = useGame();
+  const {
+    activeProfile,
+    recordRocketRun,
+    uiLanguage,
+    showToast,
+    emitSoundRadar,
+    patchActiveAccessibility,
+  } = useGame();
   const isTh = uiLanguage === 'th';
+  const a11y = activeProfile.accessibility;
+  const readerPacing = a11y.readerPacing;
+  const highContrast = a11y.highContrast;
+  const deafFriendly = a11y.deafFriendlyMode;
 
   const [phase, setPhase] = useState<'setup' | 'playing' | 'paused' | 'summary'>('setup');
   const [category, setCategory] = useState<RocketCategoryId>('all');
@@ -455,6 +474,16 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
         speakBlastedWord(target.word.toLowerCase(), activeProfile.audioPreferences.accent, true);
       }
 
+      emitSoundRadar({
+        category: target.isPowerUp ? 'powerup' : 'hit',
+        direction: getRocketRadarDirection(target.worldX),
+        labelTh: target.isPowerUp
+          ? `เก็บพลังพิเศษ: ${target.word}`
+          : `ยิงโดนคำว่า ${target.word}`,
+        labelEn: target.isPowerUp ? `Power-up: ${target.word}` : `Blasted: ${target.word}`,
+        subText: target.karaokeTh ? `"${target.karaokeTh}" · ${target.th}` : target.th,
+      });
+
       setLastBlasted({
         word: target.word,
         karaokeTh: target.karaokeTh,
@@ -462,7 +491,7 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
         isPowerUp: target.isPowerUp,
       });
     },
-    [soundAllowed, speakAfterBlast, activeProfile.audioPreferences.accent]
+    [soundAllowed, speakAfterBlast, activeProfile.audioPreferences.accent, emitSoundRadar]
   );
 
   const handleCharInput = useCallback(
@@ -600,10 +629,12 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
       }
 
       // Advance words downward & detect expiry into meteors
+      const wordPaceScale = readerPacing ? 0.72 : 1.0;
+      const meteorPaceScale = readerPacing ? 0.75 : 1.0;
       let anyDanger = false;
       const survivingTargets: ActiveWordTarget[] = [];
       for (const t of targetsRef.current) {
-        t.age += dt;
+        t.age += dt * wordPaceScale;
         const lifeFrac = t.age / t.maxAge;
         t.worldY = 3.25 - lifeFrac * 3.75;
         if (lifeFrac > 0.72) anyDanger = true;
@@ -647,13 +678,20 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
       // Advance Meteors toward rocket
       const activeMeteors: ActiveMeteor[] = [];
       for (const m of meteorsRef.current) {
-        m.progress += dt * 1.65;
+        m.progress += dt * 1.65 * meteorPaceScale;
         if (m.progress >= 1) {
           // Collision!
           engineRef.current?.triggerRocketHitShake();
           playMeteorHit(soundAllowed);
           setEdgeHitFlash(true);
           window.setTimeout(() => setEdgeHitFlash(false), 320);
+
+          emitSoundRadar({
+            category: 'danger',
+            direction: getRocketRadarDirection(m.worldX),
+            labelTh: chillMode ? 'อุกกาบาตเฉียดยาน (โหมดชิล)' : 'อุกกาบาตชนยาน! เกราะ -1',
+            labelEn: chillMode ? 'Meteor grazed ship (Chill)' : 'Meteor impact! Shield -1',
+          });
 
           comboRef.current = 0;
           engineRef.current?.setMorphTier(0);
@@ -727,7 +765,18 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
     }, 50);
 
     return () => window.clearInterval(timer);
-  }, [isOpen, phase, chillMode, difficulty, filteredPool, soundAllowed, spawnWordTarget, finishMission]);
+  }, [
+    isOpen,
+    phase,
+    chillMode,
+    difficulty,
+    filteredPool,
+    soundAllowed,
+    readerPacing,
+    emitSoundRadar,
+    spawnWordTarget,
+    finishMission,
+  ]);
 
   // Smart Tactile Letter Keys for Mobile & Beginner Typing Assist
   const smartTouchKeys = useMemo(() => {
@@ -863,19 +912,22 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => {
-            if (phase === 'playing' && wordsBlasted > 0) {
-              finishMission();
-            } else {
-              onClose();
-            }
-          }}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 shrink-0 cursor-pointer"
-        >
-          {phase === 'playing' ? (isTh ? 'จบภารกิจ' : 'Finish') : isTh ? 'ออก' : 'Exit'}
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <QuickAccessibilityControl compact darkSurface />
+          <button
+            type="button"
+            onClick={() => {
+              if (phase === 'playing' && wordsBlasted > 0) {
+                finishMission();
+              } else {
+                onClose();
+              }
+            }}
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 shrink-0 cursor-pointer whitespace-nowrap"
+          >
+            {phase === 'playing' ? (isTh ? 'จบภารกิจ' : 'Finish') : isTh ? 'ออก' : 'Exit'}
+          </button>
+        </div>
       </header>
 
       {/* Active Power-Up / Last Blasted Pronunciation Flash (Audio + Visual Deaf-Friendly Sync) */}
@@ -897,13 +949,32 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
           )}
 
           {lastBlasted && (
-            <div className="px-3.5 py-1 rounded-lg bg-slate-900/90 border border-cyan-400/50 shadow-lg flex items-center gap-2 text-xs sm:text-sm">
+            <div
+              className={`px-3.5 py-1.5 rounded-xl bg-slate-900/95 shadow-lg flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm ${
+                highContrast ? 'border-2 border-amber-300' : 'border border-cyan-400/50'
+              }`}
+            >
+              <span className="font-accent font-bold text-amber-300" aria-hidden="true">
+                {lastBlasted.isPowerUp ? '★' : '✓'}
+              </span>
               <span className="material-symbols-outlined text-[16px] text-cyan-400" aria-hidden="true">
                 {lastBlasted.isPowerUp ? 'bolt' : 'record_voice_over'}
               </span>
               <span className="font-display font-bold text-white">{lastBlasted.word}</span>
               <span className="text-slate-400" aria-hidden="true">·</span>
-              <span className="text-cyan-300 font-medium">{lastBlasted.karaokeTh}</span>
+              <span className="inline-flex items-center gap-1 flex-wrap">
+                {lastBlasted.karaokeTh
+                  .split('-')
+                  .filter(Boolean)
+                  .map((syllable, idx) => (
+                    <span
+                      key={`${syllable}-${idx}`}
+                      className="px-1.5 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/40 text-cyan-200 font-semibold text-xs"
+                    >
+                      {syllable}
+                    </span>
+                  ))}
+              </span>
               <span className="text-slate-400" aria-hidden="true">·</span>
               <span className="text-amber-200">{lastBlasted.th}</span>
             </div>
@@ -932,16 +1003,28 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
                 style={{
                   transform: `translate3d(${clampedX}px, ${clampedY}px, 0) translate(-50%, -50%)`,
                 }}
-                className={`absolute top-0 left-0 px-3 py-1.5 rounded-xl border transition-colors ${
+                className={`absolute top-0 left-0 px-3 py-1.5 rounded-xl transition-colors ${
+                  highContrast ? 'border-2' : 'border'
+                } ${
                   t.isPowerUp
-                    ? 'bg-amber-950/90 border-amber-400 shadow-lg shadow-amber-500/20'
+                    ? 'bg-amber-950/95 border-amber-400 shadow-lg shadow-amber-500/20'
                     : isLocked
-                    ? 'bg-slate-950/95 border-cyan-400 shadow-lg shadow-cyan-500/25 ring-2 ring-cyan-400/50'
+                    ? 'bg-slate-950 border-cyan-300 shadow-lg shadow-cyan-500/25 ring-2 ring-cyan-400/60'
                     : isDanger
-                    ? 'bg-red-950/90 border-red-400'
+                    ? 'bg-red-950/95 border-red-400'
+                    : highContrast
+                    ? 'bg-slate-950 border-slate-300'
                     : 'bg-slate-900/88 border-slate-600/80'
                 }`}
               >
+                {(t.isPowerUp || isDanger || isLocked) && (
+                  <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider mb-0.5 whitespace-nowrap">
+                    {t.isPowerUp && <span className="text-amber-300">★ {t.powerUpKind || 'BOOST'}</span>}
+                    {isLocked && <span className="text-cyan-300">◎ {isTh ? 'ล็อกเป้า' : 'LOCKED'}</span>}
+                    {isDanger && <span className="text-red-300">▲ {isTh ? 'ใกล้ชน!' : 'URGENT'}</span>}
+                  </div>
+                )}
+
                 <div className="flex items-center justify-center gap-1.5 font-mono text-base sm:text-lg font-bold tracking-wide whitespace-nowrap">
                   {t.isPowerUp && (
                     <span className="material-symbols-outlined text-[16px] text-amber-400" aria-hidden="true">
@@ -953,13 +1036,14 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
                 </div>
 
                 {showThaiHint && (
-                  <div className="text-center text-[11px] text-slate-300/85 leading-tight mt-0.5 whitespace-nowrap">
+                  <div className="text-center text-[11px] text-slate-200 leading-tight mt-0.5 whitespace-nowrap">
                     {t.th}
+                    {deafFriendly && t.karaokeTh ? ` · ${t.karaokeTh}` : ''}
                   </div>
                 )}
 
                 {/* Visual Timer Bar (essential for Deaf-Friendly urgency cue) */}
-                <div className="w-full h-1 rounded-full bg-slate-800 mt-1 overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-slate-800 mt-1 overflow-hidden">
                   <div
                     className={`h-full transition-all duration-75 ${
                       t.isPowerUp ? 'bg-amber-400' : isDanger ? 'bg-red-400' : 'bg-cyan-400'
@@ -1179,7 +1263,7 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
             </div>
 
             {/* Assist & Accessibility Toggles */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setShowThaiHint((v) => !v)}
@@ -1215,6 +1299,18 @@ export function RocketWordBlasterModal({ isOpen, onClose }: RocketWordBlasterMod
               >
                 {speakAfterBlast ? '✓ ' : ''}
                 {isTh ? 'อ่านออกเสียงคำหลังยิง' : 'Speak Blasted Words'}
+              </button>
+              <button
+                type="button"
+                onClick={() => patchActiveAccessibility({ readerPacing: !readerPacing })}
+                className={`px-3 py-2 rounded-xl border text-xs text-left cursor-pointer ${
+                  readerPacing
+                    ? 'bg-emerald-950/70 border-emerald-400 text-emerald-100'
+                    : 'bg-slate-900 border-slate-800 text-slate-400'
+                }`}
+              >
+                {readerPacing ? '✓ ' : ''}
+                {isTh ? 'โหมดอ่านสบาย 0.75x (สำหรับผู้พิการทางหู)' : 'Reader Pacing 0.75x (Slower Flow)'}
               </button>
             </div>
 
